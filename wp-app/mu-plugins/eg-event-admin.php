@@ -293,6 +293,8 @@ function eg_event_admin_render_metabox($post)
     echo '<p class="full"><label for="eg_event_recording_url">Link zur Aufzeichnung / recording link, e.g. YouTube (optional, shown on past events)</label>';
     echo '<input type="url" id="eg_event_recording_url" name="eg_event_recording_url" value="' . esc_attr($recording_url) . '" placeholder="https://www.youtube.com/watch?v=..."></p>';
 
+    echo '<p class="full"><span class="description">Foto (optional): rechts im Kasten „Beitragsbild“ festlegen und dort einen Alternativtext eintragen. Es erscheint neben dem Text unter „Beschreibung“ bzw. „Rückblick“.</span></p>';
+
     echo '</div>';
 }
 
@@ -939,6 +941,30 @@ function eg_event_admin_seed_page()
 }
 
 /**
+ * The event photo ("Beitragsbild"), shown beside the description or review.
+ *
+ * @param int $id Event post ID.
+ * @return array{url:string,width:int,height:int,alt:string}|null
+ */
+function eg_event_admin_image($id)
+{
+    $att = (int) get_post_thumbnail_id($id);
+    if (!$att) {
+        return null;
+    }
+    $src = wp_get_attachment_image_src($att, 'medium_large') ?: wp_get_attachment_image_src($att, 'full');
+    if (!$src || empty($src[0])) {
+        return null;
+    }
+    return array(
+        'url'    => esc_url_raw((string) $src[0]),
+        'width'  => (int) $src[1],
+        'height' => (int) $src[2],
+        'alt'    => trim((string) get_post_meta($att, '_wp_attachment_image_alt', true)),
+    );
+}
+
+/**
  * Serialize one event for the public JSON feed.
  *
  * @param WP_Post $post Event post.
@@ -1044,6 +1070,7 @@ function eg_event_admin_to_feed_item(WP_Post $post)
         'body_html_en' => $body_en,
         'report_url'   => esc_url_raw((string) get_post_meta($id, 'eg_event_report_url', true)),
         'recording_url' => esc_url_raw((string) get_post_meta($id, 'eg_event_recording_url', true)),
+        'image'        => eg_event_admin_image($id),
     );
 
     /**

@@ -8,7 +8,7 @@
  * - If anything fails (WordPress error, fatal error, no data): the last cached copy, otherwise the
  *   static page file itself. Visitors never see an error because of WordPress.
  *
- * Called by .htaccess (veranstaltungen.html, llms.txt) and by index.php (homepage, sets $eg_render_page).
+ * Called by .htaccess (veranstaltungen.html, llms.txt, analysen/<address>.html, …) and by index.php (homepage, sets $eg_render_page).
  * Header X-EG-Render says which copy was served (cache / fresh / last-good / static); reasons go to .eg-cache/render.log.
  */
 
@@ -31,6 +31,7 @@ function eg_render_pages()
         'person'          => array('', 'text/html; charset=utf-8'),
         'page'            => array('', 'text/html; charset=utf-8'),
         'sitepage'        => array('_seite.html', 'text/html; charset=utf-8'),
+        'article'         => array('analysen/_beitrag.html', 'text/html; charset=utf-8'),
     );
 }
 
@@ -75,13 +76,13 @@ function eg_render_begin($page)
         $file = is_readable(EG_RENDER_ROOT . '/personen/' . $slug . '.html') ? 'personen/' . $slug . '.html' : 'personen/_profil.html';
         $key = 'person-' . $slug;
     }
-    if ($page === 'sitepage') {
-        // pages made in WordPress (Website → Seiten): /<address>.html without a file of its own
+    if ($page === 'sitepage' || $page === 'article') {
+        // pages made in WordPress: /<address>.html (Website → Seiten) and analysen/<address>.html (analyses with full text)
         $slug = isset($_GET['slug']) ? (string) $_GET['slug'] : '';
         if (!preg_match('/^[a-z0-9][a-z0-9-]{0,80}$/', $slug)) {
             eg_render_not_found();
         }
-        $key = 'sitepage-' . $slug;
+        $key = $page . '-' . $slug;
     }
     if ($page === 'page') {
         // any other page (e.g. mission.html, themen/energie.html): only the site-wide parts such as the logo
@@ -161,7 +162,7 @@ function eg_render_not_found()
 function eg_render_fallback($st, $why)
 {
     eg_render_log($st['key'] . ' fallback: ' . $why);
-    if (($st['page'] === 'sitepage' || ($st['page'] === 'person' && basename($st['template']) === '_profil.html')) && !is_readable($st['last_good'])) {
+    if (($st['page'] === 'sitepage' || $st['page'] === 'article' || ($st['page'] === 'person' && basename($st['template']) === '_profil.html')) && !is_readable($st['last_good'])) {
         eg_render_not_found();
     }
     if (is_readable($st['last_good'])) {

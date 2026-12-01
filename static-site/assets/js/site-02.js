@@ -540,8 +540,8 @@
     }
     if(h.indexOf('an-fmt-') === 0){
       var filterKey = h.replace(/^an-fmt-/, '');
-      if(filterKey === 'stellungnahmen' && typeof applyAnFilter === 'function'){
-        applyAnFilter('stellungnahmen');
+      if((filterKey === 'stellungnahmen' || filterKey === 'positionen') && typeof applyAnFilter === 'function'){
+        applyAnFilter(filterKey);
       }
       return focusElementById(h);
     }
@@ -669,6 +669,7 @@
       e.preventDefault();
       try{ history.replaceState(null, '', '#' + focus); }catch(err){}
       if(focus.indexOf('an-fmt-stellungnahmen') === 0) applyAnFilter('stellungnahmen');
+      if(focus.indexOf('an-fmt-positionen') === 0) applyAnFilter('positionen');
       focusElementById(focus);
     }
   });

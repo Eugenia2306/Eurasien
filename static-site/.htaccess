@@ -35,6 +35,9 @@ DirectoryIndex index.php index.html
   # Profiles (also people added in WordPress); the template itself is not a page
   RewriteRule ^personen/_ - [R=404,L]
   RewriteRule ^personen/([a-z0-9][a-z0-9-]*)\.html$ /eg-render.php?p=person&slug=$1 [L]
+  # Analyses with full text (WordPress): analysen/<address>.html; the template itself is not a page
+  RewriteRule ^analysen/_ - [R=404,L]
+  RewriteRule ^analysen/([a-z0-9][a-z0-9-]*)\.html$ /eg-render.php?p=article&slug=$1 [L]
 
   # Phase 2+: send gated brochure pages into WordPress
   RewriteRule ^mitglieder/positionen\.html$ /app/mitglieder/positionen/ [R=302,L]

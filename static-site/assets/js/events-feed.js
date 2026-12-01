@@ -179,8 +179,16 @@
       meta += metaItem("who", bi(ev.speaker, ev.speaker_en));
     }
 
+    /* Event photo (WordPress "Beitragsbild"), same markup as the server render (eg_r_event_cover). */
+    var img = ev.image && typeof ev.image.url === "string" && /^https?:\/\//i.test(ev.image.url) ? ev.image : null;
+    var cover = img
+      ? '<figure class="ev-more__cover"><img class="ev-more__img" src="' + esc(img.url) + '" alt="' + esc(img.alt || "") + '"' +
+        (img.width && img.height ? ' width="' + (parseInt(img.width, 10) || 0) + '" height="' + (parseInt(img.height, 10) || 0) + '"' : "") +
+        ' loading="lazy" decoding="async"></figure>'
+      : "";
+
     var more = "";
-    if (ev.body_html || ev.body_html_en) {
+    if (ev.body_html || ev.body_html_en || cover) {
       more =
         '<details class="ev-more"><summary class="ev-more__summary">' +
         '<span class="ev-more__summary-lab">' +
@@ -188,7 +196,7 @@
           ? bi("Rückblick", "Review")
           : bi("Beschreibung und Veranstaltungsdetails", "Description and event details")) +
         '</span><span class="ev-more__chev" aria-hidden="true"></span></summary>' +
-        '<div class="ev-more__body"><div class="ev-more__content">' +
+        '<div class="ev-more__body">' + cover + '<div class="ev-more__content">' +
         biHtml(ev.body_html || "", ev.body_html_en || "") +
         "</div></div></details>";
     }

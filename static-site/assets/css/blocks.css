@@ -51,3 +51,31 @@
   .eg-blocks .alignleft,.eg-blocks .alignright{float:none;max-width:100%;margin:1em 0}
   .eg-blocks .wp-block-columns{gap:18px}
 }
+
+/* Analyses with full text (analysen/<address>.html) */
+.eg-article{max-width:740px;font-size:1.06rem}
+.eg-article p,.eg-article li{max-width:none}
+.eg-article a{overflow-wrap:anywhere}
+.eg-article [id]{scroll-margin-top:110px}
+.eg-article blockquote{font-family:inherit;font-size:1rem;line-height:1.65;color:inherit;background:#f7f8fb;padding:.9em 1.1em .9em 1.2em;border-radius:0 6px 6px 0}
+.eg-article blockquote p{margin:0}
+.eg-article blockquote p + p{margin-top:.7em}
+.eg-article blockquote.epigraph{background:none;border-left-color:var(--brand-gold,#E1A734);font-family:var(--serif);font-size:1.15rem;font-style:italic;padding:.2em 0 .2em 20px}
+.eg-article .aside-end{font-size:.9rem;margin-top:.4em}
+.eg-article li > p{margin:.4em 0}
+.eg-article ul ul{margin-top:.5em}
+.eg-article hr{border:0;border-top:1px solid rgba(0,50,160,.15);border-top:1px solid color-mix(in srgb,var(--brand-blue) 15%,transparent);margin:2em 0}
+.eg-article sup.fn{font-size:.7em;line-height:0;vertical-align:super;margin-left:1px}
+.eg-article sup.fn a{text-decoration:none;font-weight:600;padding:0 2px}
+.eg-article .footnotes{margin-top:2.8em;padding-top:1.2em;border-top:1px solid rgba(0,50,160,.15);border-top:1px solid color-mix(in srgb,var(--brand-blue) 15%,transparent);font-size:.9rem}
+.eg-article .footnotes h2{font-size:1.15rem;margin:0 0 .6em}
+.eg-article .footnotes ol{padding-left:1.6em}
+.eg-article .footnotes li{line-height:1.55;margin:.35em 0}
+.eg-article .footnotes li:target{background:rgba(225,167,52,.16);background:color-mix(in srgb,var(--brand-gold) 16%,transparent);border-radius:4px}
+.eg-article .fn-back{text-decoration:none;margin-left:.2em}
+.eg-article__note{max-width:740px;margin:0 0 1.6em}
+.eg-article__back{max-width:740px;display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:2.6em;padding-top:1.2em;border-top:1px solid rgba(0,50,160,.12);border-top:1px solid color-mix(in srgb,var(--brand-blue) 12%,transparent)}
+@media (max-width:640px){
+  .eg-article{font-size:1rem}
+  .eg-article blockquote{padding:.8em .9em .8em 1em}
+}

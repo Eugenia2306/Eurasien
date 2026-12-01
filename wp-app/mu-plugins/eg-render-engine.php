@@ -275,6 +275,17 @@ function eg_r_date_box($p)
         . '</div><div class="ev__y">' . eg_r_esc($p ? $p[0] : '') . '</div></div>';
 }
 
+/** Event photo beside the description / review (same markup as events-feed.js). */
+function eg_r_event_cover($img)
+{
+    $url = is_array($img) ? eg_r_safe_url($img['url'] ?? '') : '';
+    if ($url === '') {
+        return '';
+    }
+    $size = !empty($img['width']) && !empty($img['height']) ? ' width="' . (int) $img['width'] . '" height="' . (int) $img['height'] . '"' : '';
+    return '<figure class="ev-more__cover"><img class="ev-more__img" src="' . eg_r_esc($url) . '" alt="' . eg_r_esc($img['alt'] ?? '') . '"' . $size . ' loading="lazy" decoding="async"></figure>';
+}
+
 function eg_r_event_card($ev)
 {
     $p = eg_r_ymd($ev['date'] ?? '');
@@ -306,11 +317,12 @@ function eg_r_event_card($ev)
         $meta .= eg_r_meta_item('who', eg_r_bi($ev['speaker'] ?? '', $ev['speaker_en'] ?? ''));
     }
     $more = '';
-    if (!empty($ev['body_html']) || !empty($ev['body_html_en'])) {
+    $cover = eg_r_event_cover($ev['image'] ?? null);
+    if (!empty($ev['body_html']) || !empty($ev['body_html_en']) || $cover !== '') {
         $lab = $status === 'past' ? eg_r_bi('Rückblick', 'Review') : eg_r_bi('Beschreibung und Veranstaltungsdetails', 'Description and event details');
         $more = '<details class="ev-more"><summary class="ev-more__summary"><span class="ev-more__summary-lab">' . $lab
             . '</span><span class="ev-more__chev" aria-hidden="true"></span></summary>'
-            . '<div class="ev-more__body"><div class="ev-more__content">'
+            . '<div class="ev-more__body">' . $cover . '<div class="ev-more__content">'
             . eg_r_bi_html($ev['body_html'] ?? '', $ev['body_html_en'] ?? '') . '</div></div></details>';
     }
     $links = '';
@@ -612,6 +624,12 @@ function eg_render_apply($page, $html, $slug = '')
         }
         return eg_sb_page_render($page, $html, $slug);
     }
+    if ($page === 'article') {
+        if (!function_exists('eg_an_article_render')) {
+            throw new RuntimeException('analysen plugin missing');
+        }
+        return eg_an_article_render($html, $slug);
+    }
     if (in_array($page, array('vorstand', 'person', 'sitemap'), true)) {
         if (!function_exists('eg_ps_apply')) {
             throw new RuntimeException('personen plugin missing');
@@ -619,6 +637,9 @@ function eg_render_apply($page, $html, $slug = '')
         $html = eg_ps_apply($page, $html, $slug);
         if ($page === 'sitemap' && function_exists('eg_sb_apply_sitemap')) {
             $html = eg_sb_apply_sitemap($html);
+        }
+        if ($page === 'sitemap' && function_exists('eg_an_apply_sitemap')) {
+            $html = eg_an_apply_sitemap($html);
         }
         return $html;
     }
