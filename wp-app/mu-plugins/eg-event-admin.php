@@ -121,6 +121,20 @@ add_action('init', function () {
             },
         )
     );
+
+    /* „Uhrzeit folgt“ / time unknown (past events then show the date only); same value the edit screen stores. */
+    register_post_meta(
+        'eg_event',
+        'eg_event_time_tba',
+        array(
+            'type'              => 'boolean',
+            'single'            => true,
+            'show_in_rest'      => true,
+            'auth_callback'     => static function () {
+                return current_user_can('edit_posts');
+            },
+        )
+    );
 }, 20);
 
 /**
