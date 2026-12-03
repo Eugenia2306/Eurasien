@@ -124,3 +124,51 @@ add_action('wp_dashboard_setup', static function () {
         echo '</ul><p style="color:#646970">Englische Felder sind freiwillig: Bleiben sie leer, zeigt die englische Seite den deutschen Text.</p>';
     });
 });
+
+/* ---------- one way to make a website page: Website → Seiten ----------
+ * WordPress's own "Seiten" are system pages (members area, shop, login) and never appear on the website.
+ * "Neue Seite" there and "+ Neu → Seite" in the top bar lead to the website's page builder instead.
+ * Developers can still create a system page with post-new.php?post_type=page&eg_core=1. */
+
+add_action('load-post-new.php', static function () {
+    $type = isset($_GET['post_type']) ? sanitize_key(wp_unslash($_GET['post_type'])) : '';
+    if ($type === 'page' && !isset($_GET['eg_core']) && post_type_exists('eg_sitepage')) {
+        wp_safe_redirect(admin_url('post-new.php?post_type=eg_sitepage'));
+        exit;
+    }
+});
+
+add_action('admin_bar_menu', static function ($bar) {
+    $node = $bar->get_node('new-page');
+    if ($node && post_type_exists('eg_sitepage')) {
+        $node->href = admin_url('post-new.php?post_type=eg_sitepage');
+        $node->title = 'Seite (Website)';
+        $bar->add_node((array) $node);
+    }
+}, 999);
+
+/* administrators: the WordPress page list is renamed so it is not mistaken for the website pages */
+add_action('admin_menu', static function () {
+    global $menu, $submenu;
+    foreach ((array) $menu as $i => $item) {
+        if (isset($item[2]) && $item[2] === 'edit.php?post_type=page') {
+            $menu[$i][0] = 'Systemseiten'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+        }
+    }
+    if (isset($submenu['edit.php?post_type=page'])) {
+        foreach ($submenu['edit.php?post_type=page'] as $i => $item) {
+            if (isset($item[2]) && $item[2] === 'post-new.php?post_type=page') {
+                unset($submenu['edit.php?post_type=page'][$i]); // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+            }
+        }
+    }
+}, 999);
+
+add_action('admin_notices', static function () {
+    $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+    if (!$screen || $screen->post_type !== 'page' || !in_array($screen->base, array('edit', 'post'), true)) {
+        return;
+    }
+    echo '<div class="notice notice-warning"><p><strong>Systemseiten</strong> (Mitgliederbereich, Shop, Anmeldung) erscheinen nicht als eigene Seiten auf der Website. Bitte hier nichts anlegen oder ändern. '
+        . 'Neue Seiten für die Website: <a href="' . esc_url(admin_url('edit.php?post_type=eg_sitepage')) . '">Website → Seiten</a>.</p></div>';
+});

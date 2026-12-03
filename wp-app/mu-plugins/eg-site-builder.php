@@ -381,6 +381,8 @@ add_action('add_meta_boxes_eg_sitepage', static function () {
 function eg_sb_page_box($post)
 {
     wp_nonce_field('eg_sb_page', 'eg_sb_page_nonce');
+    echo '<p><button type="button" class="button" id="eg-sb-preview" data-id="' . (int) $post->ID . '" data-nonce="' . esc_attr(wp_create_nonce('eg_sb_preview_' . $post->ID)) . '"'
+        . ' data-action="' . esc_url(admin_url('admin-post.php')) . '">Vorschau ↗</button><br><span class="description">Zeigt den aktuellen Stand im Design der Website, auch ungespeichert. Nur für Angemeldete sichtbar; veröffentlicht wird erst mit „Veröffentlichen“.</span></p>';
     $m = static function ($k) use ($post) {
         return (string) get_post_meta($post->ID, $k, true);
     };
@@ -404,7 +406,17 @@ function eg_sb_page_box($post)
     echo '<p><label for="eg_page_of"><strong>English version of</strong></label><br><select class="widefat" id="eg_page_of" name="eg_page_of">' . $opts . '</select></p>';
     echo '<p><label for="eg_page_lead_en"><strong>Intro below the heading</strong> (optional)</label><textarea class="widefat" rows="3" id="eg_page_lead_en" name="eg_page_lead_en">' . esc_textarea($lang === 'en' ? $m('eg_page_lead') : '') . '</textarea></p>';
     echo '<p class="description">Titel und Inhalt dieser Fassung erscheinen auf der englischen Seite. Ohne englische Fassung zeigt die englische Seite den deutschen Text.</p></div>';
-    echo "<script>document.addEventListener('change',function(e){if(e.target.name!=='eg_page_lang')return;var en=e.target.value==='en';document.querySelector('#eg_sb_page .eg-de').style.display=en?'none':'';document.querySelector('#eg_sb_page .eg-en').style.display=en?'':'none';});</script>";
+    echo "<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#eg-sb-preview');if(!b)return;e.preventDefault();"
+        . "var ed=window.wp&&wp.data&&wp.data.select('core/editor');if(!ed)return;var box=document.getElementById('eg_sb_page');"
+        . "var lang=(box.querySelector('input[name=eg_page_lang]:checked')||{}).value||'de';"
+        . "var f=document.createElement('form');f.method='post';f.action=b.getAttribute('data-action');f.target='eg-preview-'+b.getAttribute('data-id');"
+        . "var add=function(n,v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v==null?'':v;f.appendChild(i);};"
+        . "add('action','eg_sb_preview');add('id',b.getAttribute('data-id'));add('_wpnonce',b.getAttribute('data-nonce'));add('lang',lang);"
+        . "add('title',ed.getEditedPostAttribute('title'));add('content',ed.getEditedPostContent());"
+        . "add('slug',(box.querySelector('#eg_page_slug')||{}).value);add('desc',(box.querySelector('#eg_page_desc')||{}).value);"
+        . "add('lead',(box.querySelector(lang==='en'?'#eg_page_lead_en':'#eg_page_lead')||{}).value);add('of',(box.querySelector('#eg_page_of')||{}).value);"
+        . "document.body.appendChild(f);f.submit();f.remove();});"
+        . "document.addEventListener('change',function(e){if(e.target.name!=='eg_page_lang')return;var en=e.target.value==='en';document.querySelector('#eg_sb_page .eg-de').style.display=en?'none':'';document.querySelector('#eg_sb_page .eg-en').style.display=en?'':'none';});</script>";
 }
 
 add_action('save_post_eg_sitepage', static function ($post_id) {
@@ -435,6 +447,69 @@ add_action('save_post_eg_sitepage', static function ($post_id) {
         update_post_meta($post_id, 'eg_page_desc', isset($_POST['eg_page_desc']) ? sanitize_textarea_field(wp_unslash($_POST['eg_page_desc'])) : '');
     }
 }, 30);
+
+/** Rendered HTML of raw block content (as on the website; YouTube without tracking cookies). */
+function eg_sb_blocks_html($raw)
+{
+    $html = apply_filters('the_content', (string) $raw);
+    return str_replace(array('https://www.youtube.com/embed/', 'https://youtube.com/embed/'), 'https://www.youtube-nocookie.com/embed/', (string) $html);
+}
+
+/* Preview (button "Vorschau" in the page editor): the current, possibly unsaved state in the website design. Saves nothing. */
+add_action('admin_post_eg_sb_preview', static function () {
+    $id = isset($_POST['id']) ? absint($_POST['id']) : 0;
+    $nonce = isset($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '';
+    if (!$id || !wp_verify_nonce($nonce, 'eg_sb_preview_' . $id) || !current_user_can(eg_sb_cap()) || get_post_type($id) !== 'eg_sitepage') {
+        wp_die('Die Vorschau ist abgelaufen. Bitte die Seite im Editor neu laden und noch einmal auf „Vorschau“ klicken.', 'Vorschau', array('response' => 403));
+    }
+    $field = static function ($k) {
+        return isset($_POST[$k]) ? (string) wp_unslash($_POST[$k]) : '';
+    };
+    $raw = $field('content');
+    if (!current_user_can('unfiltered_html')) {
+        $raw = wp_kses_post($raw);
+    }
+    $title = sanitize_text_field($field('title'));
+    $lead = sanitize_textarea_field($field('lead'));
+    $body = eg_sb_blocks_html($raw);
+    if ($field('lang') === 'en') {
+        // English version: German page from WordPress, English side from the editor
+        $de = get_post(absint($field('of')));
+        if (!$de || $de->post_type !== 'eg_sitepage') {
+            wp_die('Für die Vorschau der englischen Fassung bitte zuerst unter „English version of“ die deutsche Seite wählen.', 'Vorschau', array('response' => 200));
+        }
+        $slug = (string) get_post_meta($de->ID, 'eg_page_slug', true);
+        $v = array('title' => (string) $de->post_title, 'title_en' => $title, 'lead' => (string) get_post_meta($de->ID, 'eg_page_lead', true), 'lead_en' => $lead,
+            'desc' => (string) get_post_meta($de->ID, 'eg_page_desc', true), 'body_de' => eg_sb_page_content($de), 'body_en' => $body);
+    } else {
+        // German page from the editor, English side from its published English version (if any)
+        $slug = sanitize_title($field('slug') !== '' ? $field('slug') : $title);
+        $en_ids = get_posts(array('post_type' => 'eg_sitepage', 'post_status' => 'publish', 'numberposts' => 1, 'meta_key' => 'eg_page_of', 'meta_value' => (string) $id, 'fields' => 'ids'));
+        $en = $en_ids ? get_post($en_ids[0]) : null;
+        $v = array('title' => $title, 'title_en' => $en ? (string) $en->post_title : $title, 'lead' => $lead, 'lead_en' => $en ? (string) get_post_meta($en->ID, 'eg_page_lead', true) : '',
+            'desc' => sanitize_textarea_field($field('desc')), 'body_de' => $body, 'body_en' => $en ? eg_sb_page_content($en) : $body);
+    }
+    if ($v['title'] === '') {
+        $v['title'] = '(Ohne Titel)';
+    }
+    $template = eg_render_site_root() . '/_seite.html';
+    if (!is_readable($template)) {
+        wp_die('Die Seitenvorlage _seite.html fehlt auf dem Server.', 'Vorschau', array('response' => 500));
+    }
+    $html = eg_sb_page_fill((string) file_get_contents($template), $slug !== '' ? $slug : 'vorschau', $v, 'noindex,nofollow');
+    if (function_exists('eg_render_global')) {
+        $html = eg_render_global($html);
+    }
+    $bar = '<div style="position:sticky;top:0;z-index:2147483000;background:#7A2B30;color:#fff;font:600 14px/1.4 system-ui,sans-serif;padding:10px 16px;text-align:center">'
+        . 'Vorschau · noch nicht veröffentlicht. Änderungen erst mit „Veröffentlichen“ bzw. „Aktualisieren“ im Editor übernehmen.</div>';
+    $html = preg_replace('/<head([^>]*)>/i', '<head$1><base href="https://eurasiengesellschaft.de/">', $html, 1);
+    $html = preg_replace('/<body([^>]*)>/i', '<body$1>' . $bar, $html, 1);
+    nocache_headers();
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex, nofollow');
+    echo $html; // phpcs:ignore WordPress.Security.EscapeOutput -- whole page built from the site template, values escaped in eg_sb_page_fill
+    exit;
+});
 
 function eg_sb_slug_taken($slug, $except)
 {
@@ -472,22 +547,40 @@ function eg_sb_page_render($page, $html, $slug)
     }
     $de = $found['de'];
     $en = $found['en'];
+    $body_de = eg_sb_page_content($de);
+    return eg_sb_page_fill($html, $slug, array(
+        'title' => (string) $de->post_title,
+        'title_en' => $en ? (string) $en->post_title : (string) $de->post_title,
+        'lead' => (string) get_post_meta($de->ID, 'eg_page_lead', true),
+        'lead_en' => $en ? (string) get_post_meta($en->ID, 'eg_page_lead', true) : '',
+        'desc' => (string) get_post_meta($de->ID, 'eg_page_desc', true),
+        'body_de' => $body_de,
+        'body_en' => $en ? eg_sb_page_content($en) : $body_de,
+    ), 'index,follow');
+}
+
+/**
+ * Fill the page template _seite.html. $v: title, title_en, lead, lead_en, desc, body_de, body_en (bodies are rendered HTML).
+ * $robots: "index,follow" on the website, "noindex,nofollow" in the preview.
+ */
+function eg_sb_page_fill($html, $slug, $v, $robots)
+{
     $site = 'https://eurasiengesellschaft.de';
     $url = $site . '/' . $slug . '.html';
-    $title = (string) $de->post_title;
-    $title_en = $en ? (string) $en->post_title : $title;
-    $lead = (string) get_post_meta($de->ID, 'eg_page_lead', true);
-    $lead_en = $en ? (string) get_post_meta($en->ID, 'eg_page_lead', true) : '';
-    $desc = (string) get_post_meta($de->ID, 'eg_page_desc', true);
+    $title = $v['title'];
+    $title_en = $v['title_en'] !== '' ? $v['title_en'] : $title;
+    $lead = $v['lead'];
+    $lead_en = $v['lead_en'];
+    $desc = $v['desc'];
     if ($desc === '') {
-        $desc = function_exists('eg_r_plain') ? eg_r_plain(eg_sb_page_content($de), 160) : $title;
+        $desc = function_exists('eg_r_plain') ? eg_r_plain($v['body_de'], 160) : $title;
     }
-    $body_de = eg_sb_page_content($de);
-    $body_en = $en ? eg_sb_page_content($en) : $body_de;
+    $body_de = $v['body_de'];
+    $body_en = $v['body_en'];
     $t = eg_r_esc($title . ' | Eurasien Gesellschaft');
     $d = eg_r_esc($desc);
     $img = $site . '/assets/images/og-share.png?v=3';
-    $head = '<title>' . $t . '</title>' . "\n\n\n" . '<meta name="description" content="' . $d . '">' . "\n" . '<meta name="robots" content="index,follow">' . "\n"
+    $head = '<title>' . $t . '</title>' . "\n\n\n" . '<meta name="description" content="' . $d . '">' . "\n" . '<meta name="robots" content="' . eg_r_esc($robots) . '">' . "\n"
         . '<link rel="canonical" href="' . eg_r_esc($url) . '">' . "\n" . '<!-- Open Graph -->' . "\n" . '<meta property="og:type" content="website">' . "\n"
         . '<meta property="og:site_name" content="Eurasien Gesellschaft e. V.">' . "\n" . '<meta property="og:title" content="' . $t . '">' . "\n"
         . '<meta property="og:description" content="' . $d . '">' . "\n" . '<meta property="og:url" content="' . eg_r_esc($url) . '">' . "\n"
