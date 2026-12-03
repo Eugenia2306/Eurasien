@@ -144,7 +144,7 @@ function eg_rec_items()
         $title = (string) $p->post_title; // as typed (get_the_title would turn " - " into a dash)
         $places = eg_an_places($p->ID);
         $items[] = array(
-            'pos' => $i, 'undated' => $m('eg_undated') === '1',
+            'pos' => $i, 'slug' => (string) $p->post_name, 'undated' => $m('eg_undated') === '1',
             'title' => $title, 'title_en' => $m('eg_title_en'),
             'card_title' => $m('eg_card_title') !== '' ? $m('eg_card_title') : $title,
             'card_title_en' => $m('eg_card_title') !== '' ? $m('eg_card_title_en') : $m('eg_title_en'),
@@ -187,7 +187,8 @@ function eg_rec_mcard($it)
     foreach ($it['tags'] as $t) {
         $tags .= '<span>' . eg_rec_text($t[0], $t[1]) . '</span>';
     }
-    return '<div class="mcard"><span class="mcard__k">' . $play . eg_an_sp('Aufzeichnung', 'Recording') . '</span>'
+    $anchor = preg_match('/^[a-z0-9-]+$/', $it['slug'] ?? '') ? ' id="rec-' . $it['slug'] . '"' : '';
+    return '<div class="mcard"' . $anchor . '><span class="mcard__k">' . $play . eg_an_sp('Aufzeichnung', 'Recording') . '</span>'
         . '<h3 class="mcard__t">' . eg_rec_text($it['title'], $it['title_en']) . '</h3>'
         . ($it['by'] !== '' ? '<p class="mcard__by">' . eg_rec_text($it['by'], $it['by_en']) . '</p>' : '')
         . ($tags !== '' ? '<div class="mcard__tags">' . $tags . '</div>' : '')

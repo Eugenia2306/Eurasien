@@ -2712,3 +2712,14 @@ section[tabindex="-1"]:focus,.shead[tabindex="-1"]:focus{outline:none}
 
 /* Brand tints follow the brand colours (Website -> Gestaltung); identical with the default colours. */
 @supports (color:color-mix(in srgb,red 50%,transparent)){:root{--muted:color-mix(in srgb,var(--brand-blue) 72%,transparent);--stone:color-mix(in srgb,var(--brand-blue) 10%,transparent);--stone2:color-mix(in srgb,var(--brand-blue) 5.5%,transparent);--line:color-mix(in srgb,var(--brand-blue) 16%,transparent);--line2:color-mix(in srgb,var(--brand-blue) 9%,transparent);--eur-sky:color-mix(in srgb,var(--brand-blue) 6.5%,transparent);--eur-peach:color-mix(in srgb,var(--brand-red) 6.5%,transparent);--eur-cream:color-mix(in srgb,var(--brand-gold) 11%,transparent);--eur-muted:color-mix(in srgb,var(--brand-blue) 72%,transparent);--eur-line:color-mix(in srgb,var(--brand-blue) 16%,transparent);--eur-shadow:0 26px 64px color-mix(in srgb,var(--brand-blue) 16%,transparent);--eur-shadow-soft:0 14px 36px color-mix(in srgb,var(--brand-blue) 10.5%,transparent);}}
+
+/* Site search: suggestion chips, "did you mean", highlighted video card after a search jump */
+.search-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}
+.search-suggest small{color:var(--eur-muted);font-size:.78rem;margin-right:2px}
+.search-chip{border:1px solid var(--eur-line);background:var(--eur-paper);border-radius:999px;padding:6px 13px;font:600 .82rem var(--sans);color:var(--brand-blue);cursor:pointer;transition:background .15s,color .15s}
+.search-chip:hover,.search-chip:focus-visible{background:var(--brand-blue);color:#fff;outline:none}
+.search-dym{font-size:.95rem;color:var(--eur-ink);margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.search-chip--dym{border-color:var(--brand-red);color:var(--brand-red)}
+.search-chip--dym:hover,.search-chip--dym:focus-visible{background:var(--brand-red);color:#fff}
+.search-result small strong{font-weight:700;color:var(--brand-blue)}
+.mcard.is-focused{outline:2px solid rgba(122,43,48,.30);outline-offset:4px;scroll-margin-top:96px}

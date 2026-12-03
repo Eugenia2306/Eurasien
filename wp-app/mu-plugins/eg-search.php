@@ -105,7 +105,7 @@ function eg_search_items()
                 continue;
             }
             $items[] = array(
-                'k' => 'video', 'u' => '/mediathek.html', 't' => $rec['title'], 'te' => $rec['title_en'],
+                'k' => 'video', 'u' => '/mediathek.html' . (preg_match('/^[a-z0-9-]+$/', $rec['slug'] ?? '') ? '#rec-' . $rec['slug'] : ''), 't' => $rec['title'], 'te' => $rec['title_en'],
                 'd' => eg_search_plain($rec['teaser'] !== '' ? $rec['teaser'] : $rec['by'], 300), 'de' => eg_search_plain($rec['teaser_en'], 300),
                 'x' => trim($rec['by'] . ' ' . implode(' ', array_map(static function ($t) {
                     return is_array($t) ? implode(' ', $t) : (string) $t;

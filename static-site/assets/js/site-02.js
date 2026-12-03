@@ -488,6 +488,10 @@
       if(egUserNav){ try{ window.scrollTo(0, 0); }catch(e){} }
       return true;
     }
+    /* an analysis hidden by an active filter (e.g. opened from the site search): show all first */
+    if(t.classList.contains('srcrow') && t.hidden && typeof applyAnFilter === 'function'){
+      applyAnFilter('all', 'all');
+    }
     if(t.classList.contains('ev') && t.hidden && typeof applyEvFilter === 'function'){
       applyEvFilter('all');
     }
