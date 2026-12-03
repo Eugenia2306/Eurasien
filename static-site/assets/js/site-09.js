@@ -114,27 +114,69 @@
   var input=d.getElementById('site-search-input');
   var results=d.getElementById('site-search-results');
   var lastFocus=null;
-  var pages=[].slice.call(d.querySelectorAll('.page')).map(function(page){
-    var h=page.querySelector('h1')||page.querySelector('h2');
-    var p=page.querySelector('.phead p:last-child')||page.querySelector('.lead')||page.querySelector('p');
-    return {id:page.id, page:page, h:h, p:p, all:(page.textContent||'').toLowerCase()};
-  });
-  function quickResults(lang){
-    var ids=['p-analysen','p-veranstaltungen','p-regionen','p-mitgliedschaft'];
-    return ids.map(function(id){return pages.find(function(x){return x.id===id;});}).filter(Boolean);
+  /* The index covers the whole website: fixed pages and everything maintained in WordPress
+     (analyses, full-text articles, events, people, videos). Built on the server: /search-index.json */
+  var index=null, loading=null, failed=false;
+  var KIND={page:['Seite','Page'],analysis:['Analyse','Analysis'],event:['Veranstaltung','Event'],person:['Person','Person'],video:['Video','Video']};
+  var MONTHS={de:['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sep.','Okt.','Nov.','Dez.'],en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']};
+  function norm(s){
+    s=String(s||'').toLowerCase();
+    try{ s=s.normalize('NFD').replace(/[̀-ͯ]/g,''); }catch(e){}
+    return s.replace(/ß/g,'ss');
+  }
+  function loadIndex(){
+    if(index) return Promise.resolve(index);
+    if(loading) return loading;
+    loading=fetch('/search-index.json',{credentials:'same-origin'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(j){
+      index=(j.items||[]).map(function(it){
+        it._t=norm((it.t||'')+' '+(it.te||''));
+        it._a=it._t+' '+norm([it.d,it.de,it.x].join(' '));
+        return it;
+      });
+      return index;
+    }).catch(function(){ failed=true; loading=null; return []; });
+    return loading;
+  }
+  function pick(it,lang,a,b){ return lang==='en' && it[b] ? it[b] : (it[a]||it[b]||''); }
+  function fmtDate(y,lang){
+    var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(y||''); if(!m) return '';
+    var mo=MONTHS[lang][parseInt(m[2],10)-1], day=parseInt(m[3],10);
+    return lang==='en' ? day+' '+mo+' '+m[1] : day+'. '+mo+' '+m[1];
   }
   function renderSearch(q){
     if(!results) return;
-    var lang=currentLanguage(); q=(q||'').trim().toLowerCase();
-    var found=q ? pages.filter(function(x){return x.all.indexOf(q)!==-1;}).slice(0,9) : quickResults(lang);
-    if(!found.length){
-      results.innerHTML='<div class="search-empty">'+(lang==='en'?'No matching page found.':'Keine passende Seite gefunden.')+'</div>';
+    var lang=currentLanguage();
+    if(input) input.placeholder = lang==='en' ? 'Topic, region, event or person …' : 'Thema, Region, Veranstaltung oder Person …';
+    if(!index){
+      results.innerHTML='<div class="search-empty">'+(failed ? (lang==='en'?'The search is not available right now. Please try again later.':'Die Suche ist gerade nicht verfügbar. Bitte später erneut versuchen.') : (lang==='en'?'Loading …':'Wird geladen …'))+'</div>';
+      if(!failed) loadIndex().then(function(){ renderSearch(input ? input.value : q); });
       return;
     }
-    results.innerHTML=found.map(function(x,i){
-      var title=visibleText(x.h,lang)||x.id.replace(/^p-/,'');
-      var desc=visibleText(x.p,lang).slice(0,120);
-      return '<a class="search-result" href="'+(x.id==='p-home'?'/':'#'+esc(x.id))+'"><span class="search-result__icon">'+String(i+1).padStart(2,'0')+'</span><span><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span><i aria-hidden="true">→</i></a>';
+    var words=norm(q).split(/\s+/).filter(Boolean), found;
+    if(!words.length){
+      found=index.filter(function(it){ return it.q; }).sort(function(a,b){ return a.q-b.q; });
+    } else {
+      found=index.map(function(it){
+        var s=0;
+        for(var i=0;i<words.length;i++){
+          if(it._a.indexOf(words[i])===-1) return null;
+          if(it._t.indexOf(words[i])!==-1) s+=10;
+        }
+        if(it.k==='page') s+=2;
+        return {it:it,s:s};
+      }).filter(Boolean).sort(function(a,b){ return (b.s-a.s) || String(b.it.y||'').localeCompare(String(a.it.y||'')); }).slice(0,12).map(function(x){ return x.it; });
+    }
+    if(!found.length){
+      results.innerHTML='<div class="search-empty">'+(lang==='en'?'Nothing found. Please try another word.':'Nichts gefunden. Bitte ein anderes Wort versuchen.')+'</div>';
+      return;
+    }
+    results.innerHTML=found.map(function(it,i){
+      var k=KIND[it.k]||KIND.page, label=lang==='en'?k[1]:k[0];
+      var date=(it.y && it.k!=='page') ? ' · '+fmtDate(it.y,lang) : '';
+      var desc=pick(it,lang,'d','de');
+      if(desc.length>130) desc=desc.slice(0,130).replace(/\s+\S*$/,'')+' …';
+      return '<a class="search-result" href="'+esc(it.u||'/')+'"><span class="search-result__icon">'+String(i+1).padStart(2,'0')+'</span>'
+        +'<span><b>'+esc(pick(it,lang,'t','te'))+'</b><small><strong>'+esc(label+date)+'</strong>'+(desc?' · '+esc(desc):'')+'</small></span><i aria-hidden="true">→</i></a>';
     }).join('');
     results.querySelectorAll('a').forEach(function(a){a.addEventListener('click',closeSearch);});
   }

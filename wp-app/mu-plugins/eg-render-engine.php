@@ -624,6 +624,12 @@ function eg_render_apply($page, $html, $slug = '')
         }
         return eg_sb_page_render($page, $html, $slug);
     }
+    if ($page === 'search') {
+        if (!function_exists('eg_search_json')) {
+            throw new RuntimeException('search plugin missing');
+        }
+        return eg_search_json();
+    }
     if ($page === 'article') {
         if (!function_exists('eg_an_article_render')) {
             throw new RuntimeException('analysen plugin missing');

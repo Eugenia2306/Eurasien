@@ -32,6 +32,7 @@ DirectoryIndex index.php index.html
   RewriteRule ^mediathek\.html$ /eg-render.php?p=mediathek [L]
   RewriteRule ^vorstand\.html$ /eg-render.php?p=vorstand [L]
   RewriteRule ^sitemap\.xml$ /eg-render.php?p=sitemap [L]
+  RewriteRule ^search-index\.json$ /eg-render.php?p=search [L]
   # Profiles (also people added in WordPress); the template itself is not a page
   RewriteRule ^personen/_ - [R=404,L]
   RewriteRule ^personen/([a-z0-9][a-z0-9-]*)\.html$ /eg-render.php?p=person&slug=$1 [L]

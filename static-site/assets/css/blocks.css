@@ -53,6 +53,10 @@
 }
 
 /* Analyses with full text (analysen/<address>.html) */
+/* Articles and WordPress pages: one centred reading column; the page title and the text share the same left edge */
+.eg-col > .wrap{width:100%;max-width:calc(820px + 2 * var(--page-gutter, 30px)) !important;margin-left:auto;margin-right:auto}
+.eg-col .eg-article,.eg-col .eg-article__note,.eg-col .eg-article__back,.eg-col .eg-blocks{max-width:none}
+.phead.eg-col h1{max-width:none}
 .eg-article{max-width:740px;font-size:1.06rem}
 .eg-article p,.eg-article li{max-width:none}
 .eg-article a{overflow-wrap:anywhere}

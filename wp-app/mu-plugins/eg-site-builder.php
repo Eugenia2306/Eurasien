@@ -516,10 +516,10 @@ function eg_sb_page_render($page, $html, $slug)
     $bi = static function ($a, $b) {
         return '<span class="de">' . eg_r_esc($a) . '</span><span class="en" hidden>' . eg_r_esc($b !== '' ? $b : $a) . '</span>';
     };
-    $content = "\n  " . '<div class="phead"><div class="wrap"><p class="crumb"><a href="/">Start</a> › ' . $bi($title, $title_en) . '</p>'
+    $content = "\n  " . '<div class="phead eg-col"><div class="wrap"><p class="crumb"><a href="/">Start</a> › ' . $bi($title, $title_en) . '</p>'
         . '<h1>' . $bi($title, $title_en) . '</h1>'
         . ($lead !== '' ? '<p>' . $bi($lead, $lead_en) . '</p>' : '') . '</div></div>'
-        . "\n  " . '<section class="sec"><div class="wrap">'
+        . "\n  " . '<section class="sec eg-col"><div class="wrap">'
         . '<div class="prose eg-blocks de">' . $body_de . '</div><div class="prose eg-blocks en" hidden>' . $body_en . '</div>'
         . "</div></section>\n";
     $html = eg_r_replace($html, '/<!--wp:page-content-->.*?<!--\/wp:page-content-->/s', '<!--wp:page-content-->' . $content . '<!--/wp:page-content-->');

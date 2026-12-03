@@ -32,6 +32,7 @@ function eg_render_pages()
         'page'            => array('', 'text/html; charset=utf-8'),
         'sitepage'        => array('_seite.html', 'text/html; charset=utf-8'),
         'article'         => array('analysen/_beitrag.html', 'text/html; charset=utf-8'),
+        'search'          => array('search-index.json', 'application/json; charset=utf-8'),
     );
 }
 
@@ -119,6 +120,7 @@ function eg_render_begin($page)
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-personen.php',
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-website.php',
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-site-builder.php',
+        EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-search.php',
         __FILE__,
     );
     $newest = 0;

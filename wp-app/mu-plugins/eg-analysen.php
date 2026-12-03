@@ -592,10 +592,10 @@ function eg_an_article_render($html, $slug)
         : '';
     $back = '<p class="eg-article__back"><a class="link-more" href="../analysen.html' . ($m('eg_feed_id') !== '' ? '#' . eg_r_esc($m('eg_feed_id')) : '') . '">'
         . eg_r_bi('Alle Analysen', 'All analyses') . '</a>' . $src_link . '</p>';
-    $content = "\n  " . '<div class="phead"><div class="wrap"><p class="crumb"><a href="/">Start</a> › <a href="../analysen.html">' . eg_r_bi('Analysen', 'Analysis') . '</a></p>'
+    $content = "\n  " . '<div class="phead eg-col"><div class="wrap"><p class="crumb"><a href="/">Start</a> › <a href="../analysen.html">' . eg_r_bi('Analysen', 'Analysis') . '</a></p>'
         . '<p class="eyebrow">' . eg_r_bi($badge, $badge_en) . '</p>'
         . '<h1>' . eg_r_bi($title, $title_en) . '</h1>' . $byline . '</div></div>'
-        . "\n  " . '<section class="sec eg-article-sec"><div class="wrap">' . $note
+        . "\n  " . '<section class="sec eg-article-sec eg-col"><div class="wrap">' . $note
         . '<article class="prose eg-blocks eg-article de" lang="de">' . $body_de . '</article>'
         . '<article class="prose eg-blocks eg-article en" lang="en" hidden>' . $body_en . '</article>'
         . $back . "</div></section>\n";
