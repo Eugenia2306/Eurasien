@@ -591,7 +591,7 @@ function eg_an_article_render($html, $slug)
         ? '<a class="link-more ext" href="' . eg_r_esc($src) . '" target="_blank" rel="noopener">' . eg_r_bi('Originalbeitrag ansehen', 'View original post') . '</a>'
         : '';
     $back = '<p class="eg-article__back"><a class="link-more" href="../analysen.html' . ($m('eg_feed_id') !== '' ? '#' . eg_r_esc($m('eg_feed_id')) : '') . '">'
-        . eg_r_bi('← Alle Analysen', '← All analyses') . '</a>' . $src_link . '</p>';
+        . eg_r_bi('Alle Analysen', 'All analyses') . '</a>' . $src_link . '</p>';
     $content = "\n  " . '<div class="phead"><div class="wrap"><p class="crumb"><a href="/">Start</a> › <a href="../analysen.html">' . eg_r_bi('Analysen', 'Analysis') . '</a></p>'
         . '<p class="eyebrow">' . eg_r_bi($badge, $badge_en) . '</p>'
         . '<h1>' . eg_r_bi($title, $title_en) . '</h1>' . $byline . '</div></div>'
