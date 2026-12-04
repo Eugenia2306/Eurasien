@@ -156,12 +156,64 @@ function eg_sb_menu_html($items, $prefix)
 }
 
 /** Replace the menu of a page (called for every page by eg_render_global). */
+/**
+ * Links ("slug.html") of pages made in WordPress that are not published (draft, pending, private, scheduled or in the trash).
+ *
+ * @return array<string, true>
+ */
+function eg_sb_unpublished_links()
+{
+    static $links = null;
+    if ($links !== null) {
+        return $links;
+    }
+    $links = array();
+    $ids = get_posts(array('post_type' => 'eg_sitepage', 'post_status' => array('draft', 'pending', 'private', 'future', 'trash'), 'numberposts' => 200, 'fields' => 'ids'));
+    foreach ($ids as $id) {
+        $slug = (string) get_post_meta($id, 'eg_page_slug', true);
+        if ($slug !== '') {
+            $links[$slug . '.html'] = true;
+        }
+    }
+    foreach (($links ? eg_sb_pages() : array()) as $pg) {
+        unset($links[$pg['slug'] . '.html']); // a published page with the same address wins
+    }
+    return $links;
+}
+
+function eg_sb_item_is_dead($it)
+{
+    $href = explode('#', (string) $it['href'])[0];
+    return isset(eg_sb_unpublished_links()[ltrim($href, '/')]);
+}
+
+/** Menu without items that point to unpublished pages (a main item takes its sub-items with it), so the website never links to a missing page. */
+function eg_sb_menu_live_items($items)
+{
+    $keep = array();
+    $skip_subs = false;
+    foreach ($items as $it) {
+        $dead = eg_sb_item_is_dead($it);
+        if ($it['level'] === 0) {
+            $skip_subs = $dead;
+            if ($dead) {
+                continue;
+            }
+        } elseif ($skip_subs || $dead) {
+            continue;
+        }
+        $keep[] = $it;
+    }
+    return $keep;
+}
+
 function eg_sb_apply_menu($html)
 {
     $items = eg_sb_menu_saved();
     if (!$items) {
         return $html;
     }
+    $items = eg_sb_menu_live_items($items);
     $out = preg_replace_callback('~<nav class="nav" aria-label="Hauptnavigation">.*?</nav>~s', static function ($m) use ($items) {
         // the page's own first link tells whether it sits in a sub-folder ("../mission.html")
         $prefix = preg_match('~<a class="nav-link" href="(\.\./)~', $m[0]) ? '../' : '';
@@ -206,7 +258,19 @@ function eg_sb_menu_page()
     $choices = eg_sb_link_choices();
     echo '<div class="wrap"><h1>Menü der Website</h1>';
     if (isset($_GET['eg_saved'])) {
-        echo '<div class="notice notice-success is-dismissible"><p>Gespeichert. Das Menü ist auf allen Seiten sofort geändert (auch im Handy-Menü).</p></div>';
+        echo '<div class="notice notice-success is-dismissible"><p>' . ($_GET['eg_saved'] === 'reset'
+            ? 'Das ursprüngliche Menü ist wieder aktiv, auf allen Seiten (auch im Handy-Menü).'
+            : 'Gespeichert. Das Menü ist auf allen Seiten sofort geändert (auch im Handy-Menü).') . '</p></div>';
+    }
+    $hidden = array();
+    foreach ($from_file ? array() : $items as $it) {
+        if (eg_sb_item_is_dead($it)) {
+            $hidden[] = '„' . esc_html($it['de']) . '“';
+        }
+    }
+    if ($hidden) {
+        echo '<div class="notice notice-warning"><p><strong>Ausgeblendet:</strong> ' . implode(', ', $hidden)
+            . ' (zeigt auf eine Seite, die nicht veröffentlicht ist: Entwurf oder Papierkorb). Die Website zeigt diesen Menüpunkt erst, wenn die Seite veröffentlicht ist. Sonst den Menüpunkt mit ✕ entfernen und speichern.</p></div>';
     }
     if (isset($_GET['eg_error'])) {
         echo '<div class="notice notice-error"><p>' . esc_html(sanitize_text_field(wp_unslash($_GET['eg_error']))) . '</p></div>';
@@ -268,7 +332,7 @@ add_action('admin_post_eg_sb_menu', static function () {
         if (function_exists('eg_render_touch_stamp')) {
             eg_render_touch_stamp();
         }
-        wp_safe_redirect(add_query_arg('eg_saved', '1', $back));
+        wp_safe_redirect(add_query_arg('eg_saved', 'reset', $back));
         exit;
     }
     // rows arrive in screen order (the browser keeps DOM order for the inputs)
@@ -804,7 +868,9 @@ function eg_sb_design_page()
     $d = eg_sb_design();
     echo '<div class="wrap"><h1>Gestaltung der Website</h1>';
     if (isset($_GET['eg_saved'])) {
-        echo '<div class="notice notice-success is-dismissible"><p>Gespeichert. Alle Seiten zeigen die neue Gestaltung ab sofort (im Browser neu laden).</p></div>';
+        echo '<div class="notice notice-success is-dismissible"><p>' . ($_GET['eg_saved'] === 'reset'
+            ? 'Farben und Schrift sind wieder auf dem Standard. Alle Seiten zeigen das ab sofort (im Browser neu laden).'
+            : 'Gespeichert. Alle Seiten zeigen die neue Gestaltung ab sofort (im Browser neu laden).') . '</p></div>';
     }
     echo '<p>Die drei Hausfarben und die Schrift der Überschriften gelten für die ganze Website. Bitte auf gute Lesbarkeit achten: Text in Blau steht auf Weiß, weiße Schrift auf blauen Flächen. Der Mitgliederbereich und die E-Mails behalten ihre Farben.</p>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
@@ -844,7 +910,7 @@ add_action('admin_post_eg_sb_design', static function () {
             'gold' => isset($_POST['gold']) ? wp_unslash($_POST['gold']) : '', 'font' => isset($_POST['font']) ? wp_unslash($_POST['font']) : '',
         ));
     }
-    wp_safe_redirect(admin_url('admin.php?page=eg-design&eg_saved=1'));
+    wp_safe_redirect(admin_url('admin.php?page=eg-design&eg_saved=' . (empty($_POST['reset']) ? '1' : 'reset')));
     exit;
 });
 
