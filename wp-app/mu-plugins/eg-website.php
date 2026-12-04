@@ -27,6 +27,41 @@ function eg_ws_logo()
     );
 }
 
+/**
+ * All logo settings as one set. "Zurück zum bisherigen Logo" swaps the current set with the one saved before it,
+ * so the button always means "the logo before this one" (never the built-in file unless that really came before).
+ *
+ * @return array{eg_site_logo: string, eg_site_logo_w: int, eg_site_logo_h: int, eg_site_logo_email: string}
+ */
+function eg_ws_logo_state()
+{
+    return array(
+        'eg_site_logo'       => (string) get_option('eg_site_logo', ''),
+        'eg_site_logo_w'     => (int) get_option('eg_site_logo_w', 0),
+        'eg_site_logo_h'     => (int) get_option('eg_site_logo_h', 0),
+        'eg_site_logo_email' => (string) get_option('eg_site_logo_email', ''),
+    );
+}
+
+function eg_ws_logo_apply(array $state)
+{
+    foreach (array('eg_site_logo', 'eg_site_logo_w', 'eg_site_logo_h', 'eg_site_logo_email') as $k) {
+        $v = $state[$k] ?? '';
+        if ($v === '' || $v === 0) {
+            delete_option($k);
+        } else {
+            update_option($k, $v, false);
+        }
+    }
+}
+
+/** The set saved before the current one, or null. */
+function eg_ws_logo_prev()
+{
+    $prev = get_option('eg_site_logo_prev', null);
+    return is_array($prev) ? $prev : null;
+}
+
 /* ---------- menu ---------- */
 
 add_action('admin_menu', static function () {
@@ -41,11 +76,16 @@ function eg_ws_logo_page()
     }
     wp_enqueue_media();
     $logo = eg_ws_logo();
-    $custom = (string) get_option('eg_site_logo', '') !== '';
-    $preview = strpos($logo['url'], '/') === 0 ? 'https://eurasiengesellschaft.de' . $logo['url'] : $logo['url'];
+    $prev = eg_ws_logo_prev();
+    $abs = static function ($url) {
+        return strpos($url, '/') === 0 ? 'https://eurasiengesellschaft.de' . $url : $url;
+    };
+    $preview = $abs($logo['url']);
     echo '<div class="wrap"><h1>Logo der Website</h1>';
     if (isset($_GET['eg_saved'])) {
-        echo '<div class="notice notice-success is-dismissible"><p>Gespeichert. Die Website zeigt das neue Logo ab sofort.</p></div>';
+        echo '<div class="notice notice-success is-dismissible"><p>' . ($_GET['eg_saved'] === 'reset'
+            ? 'Das bisherige Logo ist wieder aktiv. Die Website zeigt es ab sofort.'
+            : 'Gespeichert. Die Website zeigt das neue Logo ab sofort.') . '</p></div>';
     }
     if (isset($_GET['eg_error'])) {
         echo '<div class="notice notice-error"><p>' . esc_html(sanitize_text_field(wp_unslash($_GET['eg_error']))) . '</p></div>';
@@ -61,11 +101,13 @@ function eg_ws_logo_page()
         . ($logo['email'] !== '' ? esc_html(basename($logo['email'])) : 'bisher: das bisherige Logo') . '</span>'
         . '<p class="description">E-Mail-Programme zeigen keine SVG-Dateien. Ist das Logo oben ein PNG, wird es automatisch auch für E-Mails verwendet.</p></td></tr>';
     echo '</table><p><button type="submit" class="button button-primary">Speichern</button></p></form>';
-    if ($custom) {
+    if ($prev !== null) {
+        $prev_url = $abs($prev['eg_site_logo'] !== '' ? $prev['eg_site_logo'] : '/assets/images/logo.png?v=3');
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="margin-top:24px">';
         wp_nonce_field('eg_ws_logo', 'eg_ws_nonce');
         echo '<input type="hidden" name="action" value="eg_ws_logo"><input type="hidden" name="eg_logo_reset" value="1">'
-            . '<button type="submit" class="button" onclick="return confirm(\'Wieder das bisherige Logo verwenden?\')">Zurück zum bisherigen Logo</button></form>';
+            . '<button type="submit" class="button" onclick="return confirm(\'Wieder das bisherige Logo verwenden?\')">Zurück zum bisherigen Logo</button>'
+            . '<span style="display:inline-block;vertical-align:middle;margin-left:12px;background:#fff;border:1px solid #dcdcde;padding:6px 10px"><img src="' . esc_url($prev_url) . '" alt="Bisheriges Logo" style="height:24px;width:auto;display:block"></span></form>';
     }
     echo '</div>';
     echo "<script>jQuery(function($){ function pick(btn, field, label, types){ $(btn).on('click', function(e){ e.preventDefault(); var f = wp.media({title:'Logo wählen', button:{text:'Übernehmen'}, library:{type: types}, multiple:false}); f.on('select', function(){ var a = f.state().get('selection').first().toJSON(); $(field).val(a.id); $(label).text(a.filename || a.title); }); f.open(); }); } pick('#eg-pick-logo', '#eg_logo_id', '#eg-logo-name', ['image/svg+xml','image/png','image/jpeg','image/webp']); pick('#eg-pick-email', '#eg_logo_email_id', '#eg-email-name', ['image/png','image/jpeg']); });</script>";
@@ -97,13 +139,18 @@ add_action('admin_post_eg_ws_logo', static function () {
     }
     $back = admin_url('admin.php?page=eg-website');
     if (!empty($_POST['eg_logo_reset'])) {
-        foreach (array('eg_site_logo', 'eg_site_logo_w', 'eg_site_logo_h', 'eg_site_logo_email') as $k) {
-            delete_option($k);
+        $prev = eg_ws_logo_prev();
+        if ($prev !== null) {
+            // swap, so a second click brings the newer logo back
+            $cur = eg_ws_logo_state();
+            eg_ws_logo_apply($prev);
+            update_option('eg_site_logo_prev', $cur, false);
+            eg_ws_changed();
         }
-        eg_ws_changed();
-        wp_safe_redirect(add_query_arg('eg_saved', '1', $back));
+        wp_safe_redirect(add_query_arg('eg_saved', 'reset', $back));
         exit;
     }
+    $before = eg_ws_logo_state();
     $id = isset($_POST['eg_logo_id']) ? absint($_POST['eg_logo_id']) : 0;
     $email_id = isset($_POST['eg_logo_email_id']) ? absint($_POST['eg_logo_email_id']) : 0;
     if ($id) {
@@ -126,6 +173,9 @@ add_action('admin_post_eg_ws_logo', static function () {
     }
     if ($email_id && in_array((string) get_post_mime_type($email_id), array('image/png', 'image/jpeg'), true)) {
         update_option('eg_site_logo_email', esc_url_raw(wp_get_attachment_url($email_id)), false);
+    }
+    if (eg_ws_logo_state() !== $before) {
+        update_option('eg_site_logo_prev', $before, false);
     }
     eg_ws_changed();
     wp_safe_redirect(add_query_arg('eg_saved', '1', $back));
@@ -192,10 +242,18 @@ function eg_ws_apply_logo($html)
         return $html;
     }
     $logo = eg_ws_logo();
-    $out = preg_replace_callback('/<img class="brand__logo"[^>]*>/', static function () use ($logo) {
-        return '<img class="brand__logo" src="' . esc_url($logo['url']) . '" alt="Eurasien Gesellschaft e. V." width="' . (int) $logo['w'] . '" height="' . (int) $logo['h'] . '" decoding="async">';
+    $attrs = 'src="' . esc_url($logo['url']) . '" alt="Eurasien Gesellschaft e. V." width="' . (int) $logo['w'] . '" height="' . (int) $logo['h'] . '" decoding="async"';
+    $out = preg_replace_callback('/<img class="brand__logo"[^>]*>/', static function () use ($attrs) {
+        return '<img class="brand__logo" ' . $attrs . '>';
     }, $html);
-    return is_string($out) ? $out : $html;
+    if (!is_string($out)) {
+        return $html;
+    }
+    // footer: the logo sits on a white chip, so the same file works there
+    $foot = preg_replace_callback('/(<div class="ft__logo"[^>]*>)\s*<img [^>]*>/', static function ($m) use ($attrs) {
+        return $m[1] . '<img ' . $attrs . '>';
+    }, $out);
+    return is_string($foot) ? $foot : $out;
 }
 
 /* =====================================================================
@@ -439,7 +497,9 @@ function eg_tx_page()
     if ($key === '' || !isset($blocks[$key])) {
         echo '<h1>Texte der Website</h1><p>Hier lassen sich die festen Texte der Website ändern. Veranstaltungen, Analysen, Videos und Personen haben eigene Menüpunkte.</p>';
         if (isset($_GET['eg_saved'])) {
-            echo '<div class="notice notice-success is-dismissible"><p>Gespeichert. Die Seite zeigt den neuen Text ab sofort.</p></div>';
+            echo '<div class="notice notice-success is-dismissible"><p>' . ($_GET['eg_saved'] === 'reset'
+                ? 'Originaltext wiederhergestellt. Die Seite zeigt ihn ab sofort.'
+                : 'Gespeichert. Die Seite zeigt den neuen Text ab sofort.') . '</p></div>';
         }
         $page = '';
         echo '<table class="widefat striped" style="max-width:900px"><tbody>';
@@ -508,7 +568,7 @@ add_action('admin_post_eg_tx_save', static function () {
             'en'    => isset($_POST['rich_en']) ? wp_unslash($_POST['rich_en']) : '',
         ));
     }
-    wp_safe_redirect(admin_url('admin.php?page=eg-texte&eg_saved=1'));
+    wp_safe_redirect(admin_url('admin.php?page=eg-texte&eg_saved=' . (empty($_POST['reset']) ? '1' : 'reset')));
     exit;
 });
 
