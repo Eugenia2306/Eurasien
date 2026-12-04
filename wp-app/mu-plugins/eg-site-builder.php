@@ -417,7 +417,10 @@ function eg_sb_page_box($post)
         . "add('slug',(box.querySelector('#eg_page_slug')||{}).value);add('desc',(box.querySelector('#eg_page_desc')||{}).value);"
         . "add('lead',(box.querySelector(lang==='en'?'#eg_page_lead_en':'#eg_page_lead')||{}).value);add('of',(box.querySelector('#eg_page_of')||{}).value);"
         . "document.body.appendChild(f);f.submit();f.remove();});"
-        . "document.addEventListener('change',function(e){if(e.target.name!=='eg_page_lang')return;var en=e.target.value==='en';document.querySelector('#eg_sb_page .eg-de').style.display=en?'none':'';document.querySelector('#eg_sb_page .eg-en').style.display=en?'':'none';});</script>";
+        . "document.addEventListener('change',function(e){if(e.target.name!=='eg_page_lang')return;var en=e.target.value==='en';document.querySelector('#eg_sb_page .eg-de').style.display=en?'none':'';document.querySelector('#eg_sb_page .eg-en').style.display=en?'':'none';});"
+        // Vorschau, Adresse and Einleitung live in the right sidebar: open it if someone closed it before
+        . "window.addEventListener('load',function(){setTimeout(function(){try{var s=wp.data.select('core/edit-post'),d=wp.data.dispatch('core/edit-post');"
+        . "if(s&&d&&!s.isEditorSidebarOpened()){d.openGeneralSidebar('edit-post/document');}}catch(err){}},300);});</script>";
 }
 
 add_action('save_post_eg_sitepage', static function ($post_id) {
@@ -463,8 +466,22 @@ add_action('admin_post_eg_sb_preview', static function () {
     if (!$id || !wp_verify_nonce($nonce, 'eg_sb_preview_' . $id) || !current_user_can(eg_sb_cap()) || get_post_type($id) !== 'eg_sitepage') {
         wp_die('Die Vorschau ist abgelaufen. Bitte die Seite im Editor neu laden und noch einmal auf „Vorschau“ klicken.', 'Vorschau', array('response' => 403));
     }
-    $field = static function ($k) {
-        return isset($_POST[$k]) ? (string) wp_unslash($_POST[$k]) : '';
+    $in = array();
+    foreach (array('content', 'title', 'lead', 'slug', 'desc', 'lang', 'of') as $k) {
+        $in[$k] = isset($_POST[$k]) ? (string) wp_unslash($_POST[$k]) : '';
+    }
+    eg_sb_preview_output($id, $in);
+});
+
+/**
+ * Print a page in the website design with the "Vorschau" bar and stop.
+ *
+ * @param array<string, string> $in content, title, lead, slug, desc, lang ("de"/"en"), of (German page of an English version)
+ */
+function eg_sb_preview_output($id, array $in)
+{
+    $field = static function ($k) use ($in) {
+        return isset($in[$k]) ? (string) $in[$k] : '';
     };
     $raw = $field('content');
     if (!current_user_can('unfiltered_html')) {
@@ -510,6 +527,50 @@ add_action('admin_post_eg_sb_preview', static function () {
     header('X-Robots-Tag: noindex, nofollow');
     echo $html; // phpcs:ignore WordPress.Security.EscapeOutput -- whole page built from the site template, values escaped in eg_sb_page_fill
     exit;
+}
+
+/*
+ * WordPress's own preview (laptop icon → "Vorschau in neuem Tab") opened /app/?post_type=eg_sitepage&p=…&preview=true,
+ * which does not exist for website pages (404). Send it to the design preview instead, with the latest saved or autosaved state.
+ */
+function eg_sb_wp_preview_url($id)
+{
+    return add_query_arg(array('action' => 'eg_sb_preview_wp', 'id' => (int) $id, '_wpnonce' => wp_create_nonce('eg_sb_preview_' . (int) $id)), admin_url('admin-post.php'));
+}
+
+add_filter('preview_post_link', static function ($link, $post) {
+    return ($post instanceof WP_Post && $post->post_type === 'eg_sitepage') ? eg_sb_wp_preview_url($post->ID) : $link;
+}, 10, 2);
+
+add_action('template_redirect', static function () {
+    if (empty($_GET['preview']) || !isset($_GET['post_type'], $_GET['p']) || sanitize_key(wp_unslash($_GET['post_type'])) !== 'eg_sitepage') {
+        return;
+    }
+    $id = absint($_GET['p']);
+    if ($id && current_user_can('edit_post', $id)) {
+        wp_safe_redirect(eg_sb_wp_preview_url($id));
+        exit;
+    }
+}, 1);
+
+add_action('admin_post_eg_sb_preview_wp', static function () {
+    $id = isset($_GET['id']) ? absint($_GET['id']) : 0;
+    $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+    if (!$id || !wp_verify_nonce($nonce, 'eg_sb_preview_' . $id) || !current_user_can(eg_sb_cap()) || get_post_type($id) !== 'eg_sitepage') {
+        wp_die('Die Vorschau ist abgelaufen. Bitte die Seite im Editor neu laden und noch einmal auf „Vorschau“ klicken.', 'Vorschau', array('response' => 403));
+    }
+    $post = get_post($id);
+    $auto = wp_get_post_autosave($id, get_current_user_id());
+    $src = ($auto && strtotime($auto->post_modified_gmt) >= strtotime($post->post_modified_gmt)) ? $auto : $post;
+    eg_sb_preview_output($id, array(
+        'content' => (string) $src->post_content,
+        'title'   => (string) $src->post_title,
+        'lead'    => (string) get_post_meta($id, 'eg_page_lead', true),
+        'slug'    => (string) get_post_meta($id, 'eg_page_slug', true),
+        'desc'    => (string) get_post_meta($id, 'eg_page_desc', true),
+        'lang'    => (string) get_post_meta($id, 'eg_page_lang', true) === 'en' ? 'en' : 'de',
+        'of'      => (string) get_post_meta($id, 'eg_page_of', true),
+    ));
 });
 
 function eg_sb_slug_taken($slug, $except)
