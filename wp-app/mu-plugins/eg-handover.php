@@ -243,3 +243,16 @@ add_action('wp_before_admin_bar_render', static function () {
         $wp_admin_bar->remove_node('tribe-events');
     }
 }, 999);
+
+/*
+ * Restoring a draft that never had a web address leaves WordPress's "__trashed" placeholder as its slug,
+ * which would end up in the URL once the draft is published. Clear it; WordPress builds a fresh one from the title on publish.
+ */
+add_action('untrashed_post', static function ($post_id) {
+    $post = get_post($post_id);
+    if ($post && strpos($post->post_name, '__trashed') === 0 && in_array($post->post_status, array('draft', 'pending'), true)) {
+        global $wpdb;
+        $wpdb->update($wpdb->posts, array('post_name' => ''), array('ID' => $post->ID));
+        clean_post_cache($post->ID);
+    }
+}, 20);
