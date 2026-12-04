@@ -172,3 +172,12 @@ add_action('admin_notices', static function () {
     echo '<div class="notice notice-warning"><p><strong>Systemseiten</strong> (Mitgliederbereich, Shop, Anmeldung) erscheinen nicht als eigene Seiten auf der Website. Bitte hier nichts anlegen oder ändern. '
         . 'Neue Seiten für die Website: <a href="' . esc_url(admin_url('edit.php?post_type=eg_sitepage')) . '">Website → Seiten</a>.</p></div>';
 });
+
+/* Editorial sandbox (agent workflow test area): no link in the top bar or under Materialien for anyone.
+   The page itself still works by its address for the developers (login required). */
+add_action('admin_bar_menu', static function ($bar) {
+    $bar->remove_node('eg-editorial-sandbox');
+}, 999);
+add_action('admin_menu', static function () {
+    remove_submenu_page('edit.php?post_type=eg_material', 'eg-editorial-sandbox');
+}, 999);
