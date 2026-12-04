@@ -49,6 +49,73 @@ function eg_ui_replace_outside_tags( $html, $needle, $replacement ) {
 }
 
 /**
+ * Replace whole text nodes (trimmed text equal to a key) with bilingual spans.
+ * Exact match, so "New Password" never touches "Confirm New Password", and text that is
+ * already inside a de/en span is left alone (no double wrapping).
+ *
+ * @param string                                  $html Markup.
+ * @param array<string, array{0:string,1:string}> $map  English text => [German, English].
+ * @return string
+ */
+function eg_ui_replace_exact_text_nodes( $html, array $map ) {
+	if ( ! is_string( $html ) || $html === '' ) {
+		return $html;
+	}
+	$prev_tag = '';
+	return preg_replace_callback(
+		'/(<script\b[^>]*>.*?<\/script>)|(<style\b[^>]*>.*?<\/style>)|(<[^>]*>)|([^<]+)/is',
+		static function ( $m ) use ( $map, &$prev_tag ) {
+			if ( empty( $m[4] ) ) {
+				$prev_tag = $m[0];
+				return $m[0];
+			}
+			$text = trim( $m[4] );
+			if ( $text === '' || ! isset( $map[ $text ] ) || preg_match( '/class="(de|en)"/', $prev_tag ) ) {
+				return $m[0];
+			}
+			$lead = substr( $m[4], 0, strpos( $m[4], $text ) );
+			$tail = substr( $m[4], strlen( $lead ) + strlen( $text ) );
+			return $lead . eg_ui_bi( $map[ $text ][0], $map[ $text ][1] ) . $tail;
+		},
+		$html
+	);
+}
+
+/**
+ * Texts of the members plugin's "Passwort vergessen?" / new-password screens (PMPro 3.8, not translated).
+ *
+ * @return array<string, array{0:string,1:string}>
+ */
+function eg_ui_password_reset_pairs() {
+	$pairs = array(
+		'Please enter your username or email address. You will receive a link to create a new password via email.' => 'Bitte geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein. Sie erhalten eine E-Mail mit einem Link, über den Sie ein neues Passwort festlegen.',
+		'Check your email for a link to reset your password.' => 'Bitte sehen Sie in Ihr E-Mail-Postfach: Wir haben Ihnen einen Link zum Festlegen eines neuen Passworts geschickt.',
+		'Check your email for the confirmation link.'          => 'Bitte sehen Sie in Ihr E-Mail-Postfach: Wir haben Ihnen einen Bestätigungslink geschickt.',
+		'Your password reset link appears to be invalid. Please request a new link below.' => 'Dieser Link ist ungültig. Bitte fordern Sie unten einen neuen Link an.',
+		'Your password reset link has expired. Please request a new link below.' => 'Dieser Link ist abgelaufen. Bitte fordern Sie unten einen neuen Link an.',
+		'Your reset password key is invalid.'                  => 'Dieser Link ist ungültig.',
+		'Your reset password key is expired, please request a new key from the password reset page.' => 'Dieser Link ist abgelaufen. Bitte fordern Sie über „Passwort vergessen?“ einen neuen an.',
+		'Your password has successfully been updated.'         => 'Ihr neues Passwort ist gespeichert. Sie können sich jetzt anmelden.',
+		'There was a problem updating your password'           => 'Das Passwort konnte nicht gespeichert werden',
+		'There is no account with that username or email address.' => 'Zu diesem Benutzernamen oder dieser E-Mail-Adresse gibt es kein Konto.',
+		'Please enter a valid username.'                       => 'Bitte geben Sie einen gültigen Benutzernamen ein.',
+		'New passwords do not match.'                          => 'Die beiden Passwörter stimmen nicht überein.',
+		'Please complete all fields.'                          => 'Bitte füllen Sie alle Felder aus.',
+		'The email could not be sent. This site may not be correctly configured to send emails.' => 'Die E-Mail konnte nicht gesendet werden.',
+		'There was an unexpected error regarding your email. Please try again' => 'Beim Senden der E-Mail ist ein Fehler aufgetreten. Bitte versuchen Sie es noch einmal',
+		'Password Reset'                                       => 'Passwort zurücksetzen',
+		'New Password'                                         => 'Neues Passwort',
+		'Confirm New Password'                                 => 'Neues Passwort wiederholen',
+		'Strength Indicator'                                   => 'Passwortstärke',
+	);
+	$out = array();
+	foreach ( $pairs as $en => $de ) {
+		$out[ $en ] = array( $de, $en );
+	}
+	return $out;
+}
+
+/**
  * Known page titles by slug.
  *
  * @return array<string, array{0:string,1:string}>
@@ -170,6 +237,8 @@ add_filter(
 			$content = eg_ui_replace_outside_tags( $content, $needle, eg_ui_bi( $bi[0], $bi[1] ) );
 		}
 
+		$content = eg_ui_replace_exact_text_nodes( $content, eg_ui_password_reset_pairs() );
+
 		// Standalone "Log In" as visible text (not input values): replace label-like occurrences.
 		$content = preg_replace(
 			'/(<(?:label|a|h1|h2|button)[^>]*>\\s*)Log In(\\s*<\\/)/i',
@@ -203,6 +272,8 @@ add_action(
 (function () {
   var pairs = [
     { sel: '#wp-submit, input[name="wp-submit"]', de: 'Anmelden', en: 'Log In' },
+    { sel: '#lostpasswordform input[type="submit"]', de: 'Neues Passwort anfordern', en: 'Get New Password' },
+    { sel: '#resetpass-button', de: 'Passwort speichern', en: 'Reset Password' },
     { sel: 'button[name="add-to-cart"], .single_add_to_cart_button, a.add_to_cart_button, .ajax_add_to_cart', de: 'In den Warenkorb', en: 'Add to cart' },
     { sel: 'a.added_to_cart', de: 'Warenkorb ansehen', en: 'View cart' },
     { sel: '.checkout-button, a.checkout-button', de: 'Zur Kasse', en: 'Checkout' }

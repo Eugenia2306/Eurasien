@@ -181,3 +181,57 @@ add_action('admin_bar_menu', static function ($bar) {
 add_action('admin_menu', static function () {
     remove_submenu_page('edit.php?post_type=eg_material', 'eg-editorial-sandbox');
 }, 999);
+
+/* "Eurasien Gesellschaft" top left in the admin opens the real website (eurasiengesellschaft.de), not the old
+   WordPress start page under /app/, so a change can be checked where visitors see it. */
+add_action('admin_bar_menu', static function ($bar) {
+    if (!is_admin()) {
+        return;
+    }
+    foreach (array('site-name', 'view-site') as $id) {
+        $node = $bar->get_node($id);
+        if ($node) {
+            $node->href = eg_ho_public();
+            $node->meta = array_merge((array) $node->meta, array('target' => '_blank', 'rel' => 'noopener'));
+            $bar->add_node((array) $node);
+        }
+    }
+    // the old calendar (The Events Calendar) is not used by the website: no second "Veranstaltung(en)" in the top bar
+    $bar->remove_node('tribe-events');
+    $bar->remove_node('new-tribe_events');
+    $bar->remove_node('new-eg_sitepage'); // duplicate of "Seite (Website)"
+}, 999);
+
+/* Old calendar: its menu was a second "Veranstaltungen" above the website's own one. */
+add_action('admin_menu', static function () {
+    global $menu;
+    foreach ((array) $menu as $i => $item) {
+        if (isset($item[2]) && $item[2] === 'edit.php?post_type=tribe_events') {
+            $menu[$i][0] = 'Kalender (alt)'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+        }
+    }
+}, 999);
+
+/* Dashboard: the start box first, the boxes of shop, page builder and news plugins removed. */
+add_action('wp_dashboard_setup', static function () {
+    global $wp_meta_boxes;
+    foreach (array('woocommerce_dashboard_status', 'woocommerce_dashboard_recent_reviews', 'e-dashboard-overview',
+        'tribe_dashboard_widget', 'dashboard_quick_press', 'dashboard_primary') as $id) {
+        foreach (array('normal', 'side', 'column3', 'column4') as $ctx) {
+            remove_meta_box($id, 'dashboard', $ctx);
+        }
+    }
+    if (!isset($wp_meta_boxes['dashboard']['normal']) || !is_array($wp_meta_boxes['dashboard']['normal'])) {
+        return;
+    }
+    $normal = &$wp_meta_boxes['dashboard']['normal'];
+    foreach ($normal as $prio => $boxes) {
+        if (is_array($boxes) && isset($boxes['eg_ho_start'])) {
+            $box = $boxes['eg_ho_start'];
+            unset($normal[$prio]['eg_ho_start']);
+            // WordPress draws the "high" boxes before all others
+            $normal['high'] = array('eg_ho_start' => $box) + (isset($normal['high']) && is_array($normal['high']) ? $normal['high'] : array());
+            break;
+        }
+    }
+}, 999);
