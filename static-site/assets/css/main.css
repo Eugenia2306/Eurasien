@@ -259,10 +259,10 @@ a.ev{color:inherit;text-decoration:none}
 /* ---- People (monogram placeholder, institutional) ---- */
 .people{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .person{border:1px solid var(--line);border-radius:3px;background:var(--surface);overflow:hidden;display:flex;flex-direction:column}
-.person__ph{aspect-ratio:4/3;background:linear-gradient(140deg,var(--navy),var(--navy2));display:flex;align-items:center;justify-content:center;position:relative}
+.person__ph{aspect-ratio:4/3;background:linear-gradient(140deg,var(--navy),var(--navy2));display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .person__mono{font-family:var(--serif);font-size:2.5rem;font-weight:600;color:#fff;opacity:.9;letter-spacing:.02em}
 .person__tag{position:absolute;bottom:8px;right:9px;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:#9fb2c9}
-.person__img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
+.person__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
 .pf__img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block;border-radius:4px}
 .person__b{padding:18px}
 .person__n{font-family:var(--serif);font-size:1.15rem;color:var(--navy);margin:0 0 3px}
