@@ -237,13 +237,14 @@ function eg_sb_menu_page()
         echo $row($i, $it);
     }
     echo '</tbody></table>';
-    echo '<p><button type="button" class="button" id="eg-sb-add">+ Menüpunkt hinzufügen</button></p>';
+    echo '<p><button type="button" class="button" id="eg-sb-add">+ Menüpunkt hinzufügen</button>'
+        . ' <span class="description" style="margin-left:8px">Entfernen und Verschieben gelten erst nach „Speichern“. Versehentlich entfernt? Seite neu laden.</span></p>';
     echo '<p><button type="submit" class="button button-primary">Speichern</button></p></form>';
     if (!$from_file) {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="margin-top:10px">';
         wp_nonce_field('eg_sb_menu', 'eg_sb_nonce');
         echo '<input type="hidden" name="action" value="eg_sb_menu"><input type="hidden" name="reset" value="1">'
-            . '<button type="submit" class="button" onclick="return confirm(&quot;Wieder das ursprüngliche Menü verwenden?&quot;)">Ursprüngliches Menü wiederherstellen</button></form>';
+            . eg_confirm_submit('Ursprüngliches Menü wiederherstellen', 'Wieder das ursprüngliche Menü verwenden?', 'Ja, wiederherstellen') . '</form>';
     }
     echo '</div>';
     $tpl = $row('__I__', array());
@@ -252,7 +253,7 @@ function eg_sb_menu_page()
         . 'tb.addEventListener("click",function(e){var tr=e.target.closest("tr");if(!tr)return;'
         . 'if(e.target.classList.contains("eg-up")&&tr.previousElementSibling){tb.insertBefore(tr,tr.previousElementSibling);}'
         . 'if(e.target.classList.contains("eg-down")&&tr.nextElementSibling){tb.insertBefore(tr.nextElementSibling,tr);}'
-        . 'if(e.target.classList.contains("eg-del")&&confirm("Diesen Menüpunkt entfernen?")){tr.remove();}});'
+        . 'if(e.target.classList.contains("eg-del")){tr.remove();}});'
         . 'tb.addEventListener("change",function(e){if(e.target.tagName==="SELECT"){e.target.closest("tr").style.background=e.target.value==="1"?"#f6f7f7":"";}});'
         . '})();</script>';
 }
@@ -763,7 +764,8 @@ function eg_sb_design_page()
     if ($d) {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('eg_sb_design', 'eg_sb_nonce');
-        echo '<input type="hidden" name="action" value="eg_sb_design"><input type="hidden" name="reset" value="1"><button type="submit" class="button" onclick="return confirm(&quot;Alle Farben und die Schrift auf den Standard zurücksetzen?&quot;)">Alles auf Standard zurücksetzen</button></form>';
+        echo '<input type="hidden" name="action" value="eg_sb_design"><input type="hidden" name="reset" value="1">'
+            . eg_confirm_submit('Alles auf Standard zurücksetzen', 'Alle Farben und die Schrift auf den Standard zurücksetzen?', 'Ja, zurücksetzen') . '</form>';
     }
     echo '</div><script>document.querySelectorAll(".eg-reset").forEach(function(b){b.addEventListener("click",function(){var i=document.getElementById("eg-c-"+b.dataset.k);i.value=b.dataset.def;document.getElementById("eg-v-"+b.dataset.k).textContent=b.dataset.def;});});'
         . 'document.querySelectorAll("input[type=color]").forEach(function(i){i.addEventListener("input",function(){document.getElementById("eg-v-"+i.name).textContent=i.value.toUpperCase();});});</script>';

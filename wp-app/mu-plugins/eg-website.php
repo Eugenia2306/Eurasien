@@ -62,6 +62,19 @@ function eg_ws_logo_prev()
     return is_array($prev) ? $prev : null;
 }
 
+/**
+ * A button that asks on the page, not in a browser pop-up: browsers can block pop-ups, and then a
+ * confirm() button silently does nothing. The first click shows the question with "yes" and "Abbrechen";
+ * "yes" submits the surrounding form. Also used by eg-site-builder.php (Menü, Gestaltung).
+ */
+function eg_confirm_submit($label, $question, $yes)
+{
+    return '<button type="button" class="button" onclick="this.style.display=\'none\';var s=this.nextElementSibling;s.style.display=\'inline\';s.querySelector(\'[type=submit]\').focus();">' . esc_html($label) . '</button>'
+        . '<span style="display:none"><strong style="margin-right:8px">' . esc_html($question) . '</strong>'
+        . '<button type="submit" class="button button-primary">' . esc_html($yes) . '</button> '
+        . '<button type="button" class="button" onclick="var s=this.parentNode;s.style.display=\'none\';s.previousElementSibling.style.display=\'\';">Abbrechen</button></span>';
+}
+
 /* ---------- menu ---------- */
 
 add_action('admin_menu', static function () {
@@ -106,7 +119,7 @@ function eg_ws_logo_page()
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="margin-top:24px">';
         wp_nonce_field('eg_ws_logo', 'eg_ws_nonce');
         echo '<input type="hidden" name="action" value="eg_ws_logo"><input type="hidden" name="eg_logo_reset" value="1">'
-            . '<button type="submit" class="button" onclick="return confirm(\'Wieder das bisherige Logo verwenden?\')">Zurück zum bisherigen Logo</button>'
+            . eg_confirm_submit('Zurück zum bisherigen Logo', 'Wieder das bisherige Logo verwenden?', 'Ja, zurück')
             . '<span style="display:inline-block;vertical-align:middle;margin-left:12px;background:#fff;border:1px solid #dcdcde;padding:6px 10px"><img src="' . esc_url($prev_url) . '" alt="Bisheriges Logo" style="height:24px;width:auto;display:block"></span></form>';
     }
     echo '</div>';
@@ -543,7 +556,7 @@ function eg_tx_page()
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="margin-top:10px">';
         wp_nonce_field('eg_tx_save', 'eg_tx_nonce');
         echo '<input type="hidden" name="action" value="eg_tx_save"><input type="hidden" name="block" value="' . esc_attr($key) . '"><input type="hidden" name="reset" value="1">'
-            . '<button type="submit" class="button" onclick="return confirm(&quot;Den Originaltext wiederherstellen?&quot;)">Originaltext wiederherstellen</button></form>';
+            . eg_confirm_submit('Originaltext wiederherstellen', 'Den geänderten Text verwerfen und den Originaltext wiederherstellen?', 'Ja, wiederherstellen') . '</form>';
     }
     echo '</div>';
 }
