@@ -151,7 +151,7 @@ function eg_ps_render_person_box($post)
         'Ergibt eurasiengesellschaft.de/personen/<strong>' . esc_html($slug !== '' ? $slug : 'max-mustermann') . '</strong>.html. Nur Kleinbuchstaben, Ziffern und Bindestriche; bei bestehenden Personen bitte nicht ändern.');
     $row('Funktion', $in('eg_role_de', $m('eg_role_de'), 'z. B. Stellvertretender Vorsitzender'), $in('eg_role_en', $m('eg_role_en'), 'e.g. Deputy Chairman'));
     $row('Auf der Vorstandsseite zeigen', '<label><input type="checkbox" name="eg_on_board" value="1"' . checked($is_new || $m('eg_on_board') === '1', true, false) . '> Ja</label>', null,
-        'Die Reihenfolge bestimmt das Feld „Reihenfolge“ im Kasten „Attribute“ rechts (1 = zuerst).');
+        'Die Reihenfolge bestimmt das Feld „Reihenfolge“ im Kasten „Beitrags-Attribute“ rechts (1 = zuerst).');
     $row('Kurztext für die Übersicht', $ta('eg_short_de', $m('eg_short_de'), 'Ein Satz (optional)', 2), $ta('eg_short_en', $m('eg_short_en'), 'optional', 2));
     $row('Profilfoto', $photo_field('eg_photo', $m('eg_photo')), null, 'Quadratisch, mindestens 400 × 400 Pixel.');
     $row('Foto für die Übersicht', $photo_field('eg_photo_card', $m('eg_photo_card')), null, 'Optional, Querformat 4:3. Leer = Profilfoto.');
@@ -217,6 +217,31 @@ add_action('add_meta_boxes_eg_publication', static function () {
     add_meta_box('eg_pub_fields', 'Publikation', 'eg_ps_render_pub_box', 'eg_publication', 'normal', 'high');
 }, 99);
 
+/**
+ * Publication types for the "Art" suggestions: German => English. Common types plus every pair already used.
+ *
+ * @return array<string, string>
+ */
+function eg_ps_pub_types()
+{
+    $types = array(
+        'Buch' => 'Book', 'Buchbeitrag' => 'Book chapter', 'Herausgeber' => 'Editor', 'Sammelband' => 'Edited volume',
+        'Aufsatz' => 'Essay', 'Artikel' => 'Article', 'Zeitschriftenartikel' => 'Journal article', 'Analyse' => 'Analysis',
+        'Studie' => 'Study', 'Policy Brief' => 'Policy Brief', 'Kommentar' => 'Commentary', 'Interview' => 'Interview',
+        'Presse' => 'Press', 'Rezension' => 'Review', 'Vortrag' => 'Lecture', 'Panel' => 'Panel',
+        'Dissertation' => 'Dissertation', 'Belletristik' => 'Fiction',
+    );
+    $ids = get_posts(array('post_type' => 'eg_publication', 'post_status' => array('publish', 'draft'), 'numberposts' => 500, 'fields' => 'ids'));
+    foreach ($ids as $id) {
+        $de = trim((string) get_post_meta($id, 'eg_type_de', true));
+        $en = trim((string) get_post_meta($id, 'eg_type_en', true));
+        if ($de !== '' && !isset($types[$de])) {
+            $types[$de] = $en !== '' ? $en : $de;
+        }
+    }
+    return $types;
+}
+
 function eg_ps_render_pub_box($post)
 {
     wp_nonce_field('eg_pub_save', 'eg_pub_nonce');
@@ -230,11 +255,27 @@ function eg_ps_render_pub_box($post)
     echo '<p style="margin:4px 0 12px">Der Titel der Publikation steht oben im Titelfeld (in der Originalsprache).</p><table class="form-table" role="presentation" style="margin-top:0">';
     $row('Person', '<select name="eg_person_id">' . $opts . '</select>');
     $row('Jahr', $in('eg_year', $m('eg_year'), 'z. B. 2024 (optional)'));
-    $row('Art', $in('eg_type_de', $m('eg_type_de'), 'z. B. Buch, Analyse, Buchbeitrag'), $in('eg_type_en', $m('eg_type_en'), 'e.g. Book, Analysis, Book chapter'));
+    $types = eg_ps_pub_types();
+    $list = static function ($id, array $values) {
+        $o = '<datalist id="' . esc_attr($id) . '">';
+        foreach (array_unique($values) as $v) {
+            $o .= '<option value="' . esc_attr($v) . '"></option>';
+        }
+        return $o . '</datalist>';
+    };
+    $combo = static function ($name, $val, $ph, $list_id) {
+        return '<input type="text" class="widefat" name="' . esc_attr($name) . '" value="' . esc_attr($val) . '" placeholder="' . esc_attr($ph) . '" list="' . esc_attr($list_id) . '" autocomplete="off">';
+    };
+    $row('Art', $combo('eg_type_de', $m('eg_type_de'), 'aus der Liste wählen oder eintragen', 'eg-pub-types-de') . $list('eg-pub-types-de', array_keys($types)),
+        $combo('eg_type_en', $m('eg_type_en'), 'choose from the list or type', 'eg-pub-types-en') . $list('eg-pub-types-en', array_values($types)),
+        'Ins Feld klicken: Liste mit den üblichen Arten. Eine andere Art einfach eintippen. Die englische Art wird beim Auswählen ergänzt.');
+    echo '<script>jQuery(function($){ var map = ' . wp_json_encode($types) . ', en = Object.keys(map).map(function(k){ return map[k]; });'
+        . ' $(document).on("change input", "input[name=eg_type_de]", function(){ var v = $.trim(this.value), $en = $("input[name=eg_type_en]");'
+        . ' if (map.hasOwnProperty(v) && ($.trim($en.val()) === "" || en.indexOf($.trim($en.val())) !== -1)) { $en.val(map[v]); } }); });</script>';
     $row('Erschienen in', $in('eg_src', $m('eg_src'), 'z. B. WeltTrends 162 oder Verlag · Ort · ISBN'));
     $row('Kurzbeschreibung', $ta('eg_abs_de', $m('eg_abs_de'), '', 4), $ta('eg_abs_en', $m('eg_abs_en'), 'optional', 4));
     $row('Links', $ta('eg_links', $m('eg_links'), "Linktext | https://…\nEin Link pro Zeile", 2), null, 'z. B. „DNB | https://d-nb.info/…“');
-    echo '</table><p class="description">Reihenfolge auf der Profilseite: Feld „Reihenfolge“ rechts im Kasten „Attribute“ (kleinste Zahl zuerst).</p>';
+    echo '</table><p class="description">Reihenfolge auf der Profilseite: Feld „Reihenfolge“ rechts im Kasten „Beitrags-Attribute“ (kleinste Zahl zuerst).</p>';
 }
 
 add_action('save_post_eg_publication', static function ($post_id) {
