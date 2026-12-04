@@ -262,7 +262,7 @@ function eg_ps_render_pub_box($post)
     };
     $row('Art', $combo('eg_type_de', $m('eg_type_de'), 'aus der Liste wählen oder eintragen'),
         $combo('eg_type_en', $m('eg_type_en'), 'choose from the list or type'),
-        'Ins Feld klicken: Liste mit den üblichen Arten. Eine andere Art einfach eintippen. Die englische Art wird beim Auswählen ergänzt.');
+        'Ins Feld klicken: Liste mit den üblichen Arten. Eine andere Art einfach eintippen. Beim Auswählen wird die andere Sprache ergänzt.');
     echo '<style>'
         . '.eg-combo{padding-right:28px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'10\' height=\'6\'%3E%3Cpath d=\'M0 0l5 6 5-6z\' fill=\'%2350575e\'/%3E%3C/svg%3E") no-repeat right 10px center}'
         . '.ui-autocomplete.eg-ac{max-height:280px;overflow-y:auto;overflow-x:hidden;margin:0;padding:4px 0;list-style:none;background:#fff;border:1px solid #8c8f94;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.12);z-index:100100}'
@@ -271,10 +271,12 @@ function eg_ps_render_pub_box($post)
         . '.ui-helper-hidden-accessible{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}'
         . '</style>';
     echo '<script>jQuery(function($){ var map = ' . wp_json_encode($types) . ', de = Object.keys(map), en = [];'
-        . ' de.forEach(function(k){ if (en.indexOf(map[k]) === -1) { en.push(map[k]); } });'
+        . ' var rev = {}; de.forEach(function(k){ if (en.indexOf(map[k]) === -1) { en.push(map[k]); } if (!rev.hasOwnProperty(map[k])) { rev[map[k]] = k; } });'
         . ' var $de = $("input[name=eg_type_de]"), $en = $("input[name=eg_type_en]");'
         . ' function fillEn(v){ v = $.trim(v); var cur = $.trim($en.val()); if (map.hasOwnProperty(v) && (cur === "" || en.indexOf(cur) !== -1)) { $en.val(map[v]); } }'
+        . ' function fillDe(v){ v = $.trim(v); var cur = $.trim($de.val()); if (rev.hasOwnProperty(v) && (cur === "" || map.hasOwnProperty(cur))) { $de.val(rev[v]); } }'
         . ' $de.on("change input", function(){ fillEn(this.value); });'
+        . ' $en.on("change input", function(){ fillDe(this.value); });'
         . ' if (!$.fn.autocomplete) { return; }'
         . ' function combo($f, list, onPick){ var picked = false;'
         . '  $f.autocomplete({ minLength: 0, delay: 0, classes: { "ui-autocomplete": "eg-ac" },'
@@ -282,7 +284,7 @@ function eg_ps_render_pub_box($post)
         . '   source: function(req, resp){ var t = $.trim(req.term).toLowerCase(); resp(t === "" ? list : list.filter(function(v){ return v.toLowerCase().indexOf(t) !== -1; })); },'
         . '   select: function(e, ui){ picked = true; setTimeout(function(){ picked = false; }, 300); if (onPick) { onPick(ui.item.value); } } });'
         . '  $f.on("focus click", function(){ if (picked || $f.autocomplete("widget").is(":visible")) { return; } $f.autocomplete("search", ""); }); }'
-        . ' combo($de, de, fillEn); combo($en, en, null); });</script>';
+        . ' combo($de, de, fillEn); combo($en, en, fillDe); });</script>';
     $row('Erschienen in', $in('eg_src', $m('eg_src'), 'z. B. WeltTrends 162 oder Verlag · Ort · ISBN'));
     $row('Kurzbeschreibung', $ta('eg_abs_de', $m('eg_abs_de'), '', 4), $ta('eg_abs_en', $m('eg_abs_en'), 'optional', 4));
     $row('Links', $ta('eg_links', $m('eg_links'), "Linktext | https://…\nEin Link pro Zeile", 2), null, 'z. B. „DNB | https://d-nb.info/…“');
