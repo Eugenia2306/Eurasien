@@ -67,6 +67,8 @@ add_action('admin_menu', static function () {
         'edit.php?post_type=eg_material',         // Materialien: unused LinkedIn import
         'edit.php?post_type=elementor_library',   // Elementor templates
         'elementor',
+        'elementor-home',                         // Elementor menu as Redakteure see it
+        'edit.php?post_type=product',             // WooCommerce products: members area, administrator only (chapter 11)
         'edit.php?post_type=e-floating-buttons',
         'edit.php?post_type=tribe_events',        // second calendar; the website uses "Veranstaltungen" (eg_event)
         'edit-comments.php',
@@ -77,6 +79,17 @@ add_action('admin_menu', static function () {
         remove_menu_page($slug);
     }
 }, 999);
+
+/* Update notices only for administrators: updates are their job (tutorial chapter 11). */
+add_action('admin_init', static function () {
+    if (current_user_can('manage_options')) {
+        return;
+    }
+    remove_action('admin_notices', 'update_nag', 3);
+    remove_action('network_admin_notices', 'update_nag', 3);
+    remove_action('admin_notices', 'maintenance_nag', 10);
+    remove_action('network_admin_notices', 'maintenance_nag', 10);
+});
 
 /* Events: topics and regions are not used by the website, so their boxes and submenus are hidden. */
 add_action('add_meta_boxes_eg_event', static function () {
