@@ -235,3 +235,11 @@ add_action('wp_dashboard_setup', static function () {
         }
     }
 }, 999);
+
+/* The old calendar adds its top-bar link after admin_bar_menu has run; remove it just before the bar is drawn. */
+add_action('wp_before_admin_bar_render', static function () {
+    global $wp_admin_bar;
+    if (is_object($wp_admin_bar)) {
+        $wp_admin_bar->remove_node('tribe-events');
+    }
+}, 999);

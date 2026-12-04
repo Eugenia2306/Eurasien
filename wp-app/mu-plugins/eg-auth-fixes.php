@@ -359,6 +359,27 @@ add_filter('retrieve_password_message', function ($message, $key, $user_login) {
 }, 99, 3);
 
 /**
+ * The site addresses people with "Sie"; WordPress's German (de_DE) uses "du" in the reset e-mail and the password hint.
+ */
+add_filter('retrieve_password_message', function ($message) {
+    return str_replace(
+        array(
+            'Falls das nicht beabsichtigt war, ignoriere diese E-Mail einfach. Es wird dann nichts passieren.',
+            'Um dein Passwort zurückzusetzen, rufe folgende Adresse auf:',
+        ),
+        array(
+            'Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail einfach. Es ändert sich dann nichts.',
+            'Um Ihr Passwort zurückzusetzen, öffnen Sie diese Adresse:',
+        ),
+        (string) $message
+    );
+}, 100);
+
+add_filter('password_hint', function ($hint) {
+    return str_replace('Für ein stärkeres Passwort verwende ', 'Für ein stärkeres Passwort verwenden Sie ', (string) $hint);
+});
+
+/**
  * Transactional From address. SMTP (eg-smtp.php) overrides this when configured.
  */
 add_filter('wp_mail_from', function ($email) {
