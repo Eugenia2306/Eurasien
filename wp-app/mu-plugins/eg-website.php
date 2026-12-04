@@ -75,6 +75,18 @@ function eg_confirm_submit($label, $question, $yes)
         . '<button type="button" class="button" onclick="var s=this.parentNode;s.style.display=\'none\';s.previousElementSibling.style.display=\'\';">Abbrechen</button></span>';
 }
 
+/*
+ * One-time cleanup (4 Dec 2026): the handover test left a photo as "previous logo", so „Zurück zum bisherigen
+ * Logo“ would have put that photo in the header. Forget it once; the button then appears after the owners'
+ * own first logo change.
+ */
+add_action('admin_init', static function () {
+    if (get_option('eg_logo_prev_reset_202612') === false) {
+        delete_option('eg_site_logo_prev');
+        add_option('eg_logo_prev_reset_202612', '1', '', false);
+    }
+});
+
 /* ---------- menu ---------- */
 
 add_action('admin_menu', static function () {
