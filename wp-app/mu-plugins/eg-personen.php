@@ -256,22 +256,33 @@ function eg_ps_render_pub_box($post)
     $row('Person', '<select name="eg_person_id">' . $opts . '</select>');
     $row('Jahr', $in('eg_year', $m('eg_year'), 'z. B. 2024 (optional)'));
     $types = eg_ps_pub_types();
-    $list = static function ($id, array $values) {
-        $o = '<datalist id="' . esc_attr($id) . '">';
-        foreach (array_unique($values) as $v) {
-            $o .= '<option value="' . esc_attr($v) . '"></option>';
-        }
-        return $o . '</datalist>';
+    wp_enqueue_script('jquery-ui-autocomplete');
+    $combo = static function ($name, $val, $ph) {
+        return '<input type="text" class="widefat eg-combo" name="' . esc_attr($name) . '" value="' . esc_attr($val) . '" placeholder="' . esc_attr($ph) . '" autocomplete="off">';
     };
-    $combo = static function ($name, $val, $ph, $list_id) {
-        return '<input type="text" class="widefat" name="' . esc_attr($name) . '" value="' . esc_attr($val) . '" placeholder="' . esc_attr($ph) . '" list="' . esc_attr($list_id) . '" autocomplete="off">';
-    };
-    $row('Art', $combo('eg_type_de', $m('eg_type_de'), 'aus der Liste wählen oder eintragen', 'eg-pub-types-de') . $list('eg-pub-types-de', array_keys($types)),
-        $combo('eg_type_en', $m('eg_type_en'), 'choose from the list or type', 'eg-pub-types-en') . $list('eg-pub-types-en', array_values($types)),
+    $row('Art', $combo('eg_type_de', $m('eg_type_de'), 'aus der Liste wählen oder eintragen'),
+        $combo('eg_type_en', $m('eg_type_en'), 'choose from the list or type'),
         'Ins Feld klicken: Liste mit den üblichen Arten. Eine andere Art einfach eintippen. Die englische Art wird beim Auswählen ergänzt.');
-    echo '<script>jQuery(function($){ var map = ' . wp_json_encode($types) . ', en = Object.keys(map).map(function(k){ return map[k]; });'
-        . ' $(document).on("change input", "input[name=eg_type_de]", function(){ var v = $.trim(this.value), $en = $("input[name=eg_type_en]");'
-        . ' if (map.hasOwnProperty(v) && ($.trim($en.val()) === "" || en.indexOf($.trim($en.val())) !== -1)) { $en.val(map[v]); } }); });</script>';
+    echo '<style>'
+        . '.eg-combo{padding-right:28px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'10\' height=\'6\'%3E%3Cpath d=\'M0 0l5 6 5-6z\' fill=\'%2350575e\'/%3E%3C/svg%3E") no-repeat right 10px center}'
+        . '.ui-autocomplete.eg-ac{max-height:280px;overflow-y:auto;overflow-x:hidden;margin:0;padding:4px 0;list-style:none;background:#fff;border:1px solid #8c8f94;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.12);z-index:100100}'
+        . '.eg-ac .ui-menu-item{margin:0}.eg-ac .ui-menu-item-wrapper{display:block;padding:6px 10px;cursor:pointer;border:0}'
+        . '.eg-ac .ui-menu-item-wrapper.ui-state-active{background:#2271b1;color:#fff;margin:0}'
+        . '.ui-helper-hidden-accessible{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}'
+        . '</style>';
+    echo '<script>jQuery(function($){ var map = ' . wp_json_encode($types) . ', de = Object.keys(map), en = [];'
+        . ' de.forEach(function(k){ if (en.indexOf(map[k]) === -1) { en.push(map[k]); } });'
+        . ' var $de = $("input[name=eg_type_de]"), $en = $("input[name=eg_type_en]");'
+        . ' function fillEn(v){ v = $.trim(v); var cur = $.trim($en.val()); if (map.hasOwnProperty(v) && (cur === "" || en.indexOf(cur) !== -1)) { $en.val(map[v]); } }'
+        . ' $de.on("change input", function(){ fillEn(this.value); });'
+        . ' if (!$.fn.autocomplete) { return; }'
+        . ' function combo($f, list, onPick){ var picked = false;'
+        . '  $f.autocomplete({ minLength: 0, delay: 0, classes: { "ui-autocomplete": "eg-ac" },'
+        . '   messages: { noResults: "Keine passende Art. Einfach weiter eintippen.", results: function(n){ return n + " Vorschläge"; } },'
+        . '   source: function(req, resp){ var t = $.trim(req.term).toLowerCase(); resp(t === "" ? list : list.filter(function(v){ return v.toLowerCase().indexOf(t) !== -1; })); },'
+        . '   select: function(e, ui){ picked = true; setTimeout(function(){ picked = false; }, 300); if (onPick) { onPick(ui.item.value); } } });'
+        . '  $f.on("focus click", function(){ if (picked || $f.autocomplete("widget").is(":visible")) { return; } $f.autocomplete("search", ""); }); }'
+        . ' combo($de, de, fillEn); combo($en, en, null); });</script>';
     $row('Erschienen in', $in('eg_src', $m('eg_src'), 'z. B. WeltTrends 162 oder Verlag · Ort · ISBN'));
     $row('Kurzbeschreibung', $ta('eg_abs_de', $m('eg_abs_de'), '', 4), $ta('eg_abs_en', $m('eg_abs_en'), 'optional', 4));
     $row('Links', $ta('eg_links', $m('eg_links'), "Linktext | https://…\nEin Link pro Zeile", 2), null, 'z. B. „DNB | https://d-nb.info/…“');
