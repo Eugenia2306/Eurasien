@@ -36,6 +36,13 @@ function eg_search_static_pages($root)
             continue;
         }
         $html = (string) file_get_contents($file);
+        // wording changed in WordPress (Website → Texte, „Seite bearbeiten“) is what visitors read, so search it too
+        if (function_exists('eg_pe_apply_live')) {
+            $html = eg_pe_apply_live((string) preg_replace('~\.html$~', '', $rel), $html);
+        }
+        if (function_exists('eg_tx_apply')) {
+            $html = eg_tx_apply($html);
+        }
         if (preg_match('~<meta name="robots" content="noindex~i', $html)) {
             continue;
         }

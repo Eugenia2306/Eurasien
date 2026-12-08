@@ -36,11 +36,25 @@ function eg_render_pages()
     );
 }
 
-function eg_render_send($body, $type, $source)
+/** „?bearbeiten“ in the address: the page editor for administrators (never cached). */
+function eg_render_edit_requested()
+{
+    $q = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_QUERY);
+    if ($q === '') {
+        return false;
+    }
+    parse_str($q, $a);
+    return array_key_exists('bearbeiten', $a);
+}
+
+function eg_render_send($body, $type, $source, $edit = false)
 {
     if (!headers_sent()) {
         header('Content-Type: ' . $type);
-        header('Cache-Control: no-cache, max-age=0, must-revalidate');
+        header($edit ? 'Cache-Control: no-store, private' : 'Cache-Control: no-cache, max-age=0, must-revalidate');
+        if ($edit) {
+            header('X-Robots-Tag: noindex, nofollow');
+        }
         header('CDN-Cache-Control: no-store');
         header('X-EG-Render: ' . $source);
     }
@@ -121,6 +135,7 @@ function eg_render_begin($page)
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-website.php',
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-site-builder.php',
         EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-search.php',
+        EG_RENDER_ROOT . '/app/wp-content/mu-plugins/eg-page-editor.php',
         __FILE__,
     );
     $newest = 0;
@@ -130,8 +145,9 @@ function eg_render_begin($page)
             $newest = $m;
         }
     }
+    $edit = strpos($type, 'text/html') === 0 && eg_render_edit_requested();
     $cm = @filemtime($cache);
-    if ($cm && $cm >= $newest && (time() - $cm) < 3600) {
+    if (!$edit && $cm && $cm >= $newest && (time() - $cm) < 3600) {
         eg_render_send((string) file_get_contents($cache), $type, 'cache');
         return null;
     }
@@ -144,6 +160,7 @@ function eg_render_begin($page)
         'cache'     => $cache,
         'cache_dir' => $cache_dir,
         'last_good' => $cache_dir . '/' . $key . '-last.cache',
+        'edit'      => $edit,
     );
 }
 
@@ -179,12 +196,37 @@ function eg_render_finish($st)
     if (!function_exists('eg_render_apply')) {
         throw new RuntimeException('render engine missing');
     }
-    $out = eg_render_apply($st['page'], (string) file_get_contents($st['template']), $st['slug']);
-    if (strpos($st['type'], 'text/html') === 0 && function_exists('eg_render_global')) {
+    $html = (string) file_get_contents($st['template']);
+    $pe = null;
+    $is_html = strpos($st['type'], 'text/html') === 0;
+    if ($is_html && function_exists('eg_pe_begin')) {
+        // page editor: published changes for everyone; in edit mode the draft and the editor (eg-page-editor.php)
+        $pe = eg_pe_begin($st);
+        if (isset($pe['redirect'])) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Cache-Control: no-store, private');
+            header('Location: ' . $pe['redirect'], true, 302);
+            return;
+        }
+        $html = eg_pe_before($pe, $html);
+    } elseif (!empty($st['edit'])) {
+        $st['edit'] = false;
+    }
+    $out = eg_render_apply($st['page'], $html, $st['slug']);
+    if ($is_html && function_exists('eg_render_global')) {
         $out = eg_render_global($out);
+    }
+    if ($pe !== null) {
+        $out = eg_pe_after($pe, $out);
     }
     while (ob_get_level() > 0) {
         ob_end_clean();
+    }
+    if (!empty($st['edit'])) {
+        eg_render_send($out, $st['type'], 'edit', true);
+        return;
     }
     $tmp = $st['cache'] . '.' . getmypid() . '.tmp';
     if (@file_put_contents($tmp, $out) !== false) {
