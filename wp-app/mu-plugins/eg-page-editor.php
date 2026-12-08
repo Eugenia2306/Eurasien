@@ -889,10 +889,11 @@ function eg_pe_after(array $ctx, $html)
 {
     $html = (string) $html;
     if (!$ctx['edit']) {
-        $btn = "<script>(function(d){if(!/(^|; )eg_pe_hint=1/.test(d.cookie))return;d.addEventListener('DOMContentLoaded',function(){var a=d.createElement('a');"
-            . "a.href=location.pathname+'?bearbeiten';a.className='eg-pe-fab';a.textContent='\u{270E} Seite bearbeiten';a.setAttribute('style','position:fixed;left:18px;bottom:18px;z-index:2147483000;"
-            . "background:#0b2338;color:#fff;font:600 14px/1 system-ui,-apple-system,Segoe UI,sans-serif;padding:13px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(11,35,56,.28);text-decoration:none');"
-            . "d.body.appendChild(a)})})(document);</script>";
+        // Button for administrators (hint cookie). It stacks above whatever the site pins to the bottom left
+        // (contact button, phone dock) and stays below the open contact panel.
+        $btn = <<<'JS'
+<script>(function(d){if(!/(^|; )eg_pe_hint=1/.test(d.cookie))return;function go(){var a=d.createElement('a');a.href=location.pathname+'?bearbeiten';a.className='eg-pe-fab';a.textContent='✎ Seite bearbeiten';a.setAttribute('style','position:fixed;left:24px;bottom:24px;z-index:118;background:#0b2338;color:#fff;font:600 14px/1 system-ui,-apple-system,Segoe UI,sans-serif;padding:13px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(11,35,56,.28);text-decoration:none');d.body.appendChild(a);function place(){a.style.visibility='hidden';var h=innerHeight,b=24,i,f;for(i=0;i<6;i++){f=null;[36,110,180].forEach(function(x){for(var n=d.elementFromPoint(x,h-b-8);n&&n!==d.body&&n!==d.documentElement;n=n.parentElement){if(getComputedStyle(n).position==='fixed'){var t=n.getBoundingClientRect().top;if(f===null||t<f)f=t;break;}}});if(f===null)break;b=Math.round(h-f+12);}a.style.bottom=b+'px';a.style.visibility='';}place();var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(place,150);});addEventListener('load',place);setTimeout(place,1500);}if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',go);else go();})(document);</script>
+JS;
         $pos = strripos($html, '</body>');
         return $pos === false ? $html : substr_replace($html, $btn, $pos, 0);
     }
